@@ -10,10 +10,12 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "composite": true,
-    "noEmit": false,
-    "emitDeclarationOnly": true,
-    "outDir": "out/types-web"
+    "noEmit": true
   },
-  "include": ["src/renderer/src/**/*", "src/preload/api.d.ts", "src/core/model/types.ts", "src/core/tax/types.ts"]
+  "include": [
+    "src/renderer/src/**/*",
+    "src/preload/api.d.ts",
+    "src/core/model/types.ts",
+    "src/core/tax/types.ts"
+  ]
 }
