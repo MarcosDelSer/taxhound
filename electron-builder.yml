@@ -1,0 +1,28 @@
+appId: dev.marcosdelser.taxhound
+productName: TaxHound
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - node_modules/playwright/**
+mac:
+  category: public.app-category.finance
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  gatekeeperAssess: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: true
+  perMachine: false
+publish:
+  provider: github
+  owner: MarcosDelSer
+  repo: taxhound

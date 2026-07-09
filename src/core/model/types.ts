@@ -1,0 +1,90 @@
+/** Core domain types shared by main process, engine and (via preload) the renderer. */
+
+export interface Money {
+  /** Amount in cents to avoid floating point drift. Negative = outflow. */
+  cents: number
+  currency: string
+}
+
+export interface Invoice {
+  id: string
+  providerId: string
+  providerName: string
+  issueDate: string // ISO yyyy-mm-dd
+  totalCents: number
+  currency: string
+  /** Taxable base in cents, if known (totalCents = base + vat - irpf withholding). */
+  baseCents?: number
+  vatRate?: number // e.g. 21
+  vatCents?: number
+  irpfRate?: number // Spanish retención, e.g. 15
+  irpfCents?: number
+  direction: 'received' | 'issued'
+  description?: string
+  /** Absolute path of the downloaded file (PDF), inside the app data dir. */
+  filePath?: string
+  sourceUrl?: string
+}
+
+export interface BankTransaction {
+  id: string
+  accountId: string
+  bookingDate: string // ISO yyyy-mm-dd
+  valueDate: string
+  amountCents: number // negative = expense, positive = income
+  currency: string
+  description: string
+  /** Norma 43 "concepto común" code when available (01 talón, 03 recibo, 04 transferencia, 12 tarjeta…). */
+  conceptCode?: string
+  balanceCents?: number
+  /** Filled by the reconciler when matched to an invoice. */
+  matchedInvoiceId?: string
+  category?: TransactionCategory
+}
+
+export type TransactionCategory =
+  | 'income'
+  | 'supplier'
+  | 'utilities'
+  | 'telecom'
+  | 'rent'
+  | 'insurance'
+  | 'taxes'
+  | 'social-security'
+  | 'bank-fees'
+  | 'salary'
+  | 'transfer'
+  | 'card'
+  | 'other'
+
+export interface BankAccount {
+  id: string
+  bank: string
+  iban?: string
+  name: string
+}
+
+export interface ProviderConfig {
+  id: string
+  name: string
+  kind: 'provider' | 'bank'
+  connector: string // registered connector key, e.g. 'santander', 'generic'
+  /** Extra connector-specific settings (selectors for the generic connector, etc.). */
+  settings?: Record<string, unknown>
+  enabled: boolean
+}
+
+export interface DateRange {
+  from: string // ISO yyyy-mm-dd inclusive
+  to: string // ISO yyyy-mm-dd inclusive
+}
+
+export type ReportFormat = 'pdf' | 'csv' | 'xlsx'
+
+export interface SyncResult {
+  providerId: string
+  ok: boolean
+  invoices?: Invoice[]
+  transactions?: BankTransaction[]
+  error?: string
+}

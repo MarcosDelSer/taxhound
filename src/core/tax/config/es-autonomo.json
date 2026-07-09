@@ -1,0 +1,22 @@
+{
+  "id": "es-autonomo",
+  "name": "España — Autónomo (estimación directa simplificada)",
+  "currency": "EUR",
+  "vatRates": [21, 10, 4, 0],
+  "incomeWithholdingRate": 15,
+  "estimatedIncomeTaxRate": 20,
+  "vatDeductibleCategories": [
+    "supplier",
+    "utilities",
+    "telecom",
+    "rent",
+    "insurance",
+    "other"
+  ],
+  "labels": {
+    "vat": "IVA",
+    "vatReturn": "IVA — Modelo 303",
+    "incomeTaxReturn": "IRPF pago fraccionado — Modelo 130",
+    "withholding": "Retenciones IRPF soportadas"
+  }
+}

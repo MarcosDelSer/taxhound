@@ -1,0 +1,14 @@
+{
+  "$comment": "Template for the generic declarative connector. Copy, adjust selectors to the provider's portal, and register the provider with connector='generic' and settings.template=<this object>. Selectors WILL need verification against the live site.",
+  "name": "Example Telecom",
+  "template": {
+    "loginUrl": "https://www.example-telecom.es/login",
+    "loggedInSelector": "[data-testid='account-menu'], .user-logged",
+    "invoicesUrl": "https://www.example-telecom.es/my-account/invoices",
+    "invoiceRowSelector": ".invoice-list .invoice-row",
+    "dateSelector": ".invoice-date",
+    "amountSelector": ".invoice-amount",
+    "downloadSelector": "a.download-pdf",
+    "dateFormat": "dd/mm/yyyy"
+  }
+}
