@@ -1,0 +1,60 @@
+# Busca claves escritas en el código. No publica, no despliega y no usa secretos.
+# Mira los cambios nuevos de cada subida o PR. Si no se sabe qué es nuevo (rama nueva, subida
+# forzada), mira el árbol entero. En el registro salen archivo, línea y regla, nunca la clave.
+# El nombre de la rama no va en env: GitHub escribe esos valores en el registro.
+# Si salta: no basta con borrar la línea. Anula la clave en su servicio y crea otra.
+name: detector-claves
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: v8.30.1
+  GITLEAKS_SUMA: h1:PmEvCfVI7ti9dV3s5aMZUY7sS2GxRvG3yzih7E+cS3w=
+
+jobs:
+  claves:
+    name: Detector de claves
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ~/herramientas
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Instalar gitleaks (versión y suma fijadas)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="$HOME/herramientas/gitleaks"
+          modulo=github.com/zricethezav/gitleaks/v8
+          if [ ! -x "$bin" ]; then
+            cd "$RUNNER_TEMP"
+            suma=$(go mod download -json "$modulo@$GITLEAKS_VERSION" | sed -n 's/.*"Sum": "\(.*\)".*/\1/p')
+            [ "$suma" = "$GITLEAKS_SUMA" ] || { echo "::error::La suma de gitleaks no coincide"; exit 1; }
+            GOBIN="$HOME/herramientas" go install -trimpath "$modulo@$GITLEAKS_VERSION"
+          fi
+          go version -m "$bin" | grep -qF "$GITLEAKS_SUMA" || { echo "::error::El gitleaks guardado no es el fijado"; exit 1; }
+
+      - name: Buscar claves en los cambios
+        shell: bash
+        env:
+          ANTES: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AHORA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PRINCIPAL: ${{ github.event.repository.default_branch }}
+          ES_PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          export GITLEAKS="$HOME/herramientas/gitleaks"
+          python3 -I .github/detector-claves/detector.py
