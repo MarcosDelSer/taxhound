@@ -42,6 +42,20 @@ entropy = 3
 keywords = ["ey"]
 
 [[rules]]
+id = "stripe-clave"
+description = "Clave de Stripe"
+regex = '''(?:\b|\\[nrt])((?:sk|rk)_(?:test|live|prod)_[A-Za-z0-9]{10,99})'''
+entropy = 2
+keywords = ["sk_", "rk_"]
+
+[[rules]]
+id = "aws-tras-salto"
+description = "Clave de AWS pegada a un salto de línea dentro de un cuaderno o un JSON"
+regex = '''\\[nrt]((?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b'''
+entropy = 3
+keywords = ["a3t", "akia", "asia", "abia", "acca"]
+
+[[rules]]
 id = "telegram-bot"
 description = "Token de bot de Telegram"
 regex = '''(?:\b|\\[nrt])([0-9]{8,10}:AA[A-Za-z0-9_-]{33})'''

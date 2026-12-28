@@ -3,15 +3,17 @@
 
 Escribe solo archivo, línea y regla. La salida de gitleaks no se enseña nunca, porque su
 --redact deja ver parte de algunas claves (JWT en base64, dos claves en una línea).
+Todo lo que se imprime pasa por decir(), que tapa lo que parezca una clave.
 
 Salidas: 0 sin claves, 1 hay claves, 2 no se ha podido mirar. Todo lo que no sea 0 es rojo.
 
-  detector.py              CI: lee ANTES, AHORA, PRINCIPAL y RAMA del entorno
+  detector.py              CI: lee ANTES, AHORA, PRINCIPAL y GITHUB_REF_NAME
   detector.py --preparado  lo que está a punto de entrar en el commit
 """
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +21,45 @@ from pathlib import Path
 
 HALLAZGOS = 42  # código propio: así un fallo de gitleaks no se confunde con un hallazgo
 GITLEAKS = os.environ.get("GITLEAKS", "gitleaks")
+
+
+# Comienzos de clave conocidos. No se exige nada detrás: un nombre puede seguir de mil formas.
+COMIENZOS = re.compile(
+    r"gh[pousr]_|github_pat_|glpat-|xox[a-z]-|sk-ant|sk-proj|sk-[A-Za-z0-9]{16}|sbp_|sb_secret"
+    r"|(?:sk|rk)_(?:live|test|prod)|AIza|GOCSPX|(?:npm|hf)_[A-Za-z0-9]{16}|PRIVATE.?KEY"
+    r"|(?<![A-Za-z])eyJ|eyJ(?:hbGci|0eXAi|raWQi)|(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{8}"
+    r"|[0-9]{8,10}:AA|://[^/@]*:[^/@]*@"
+)
+
+
+def parece_clave(texto):
+    """Mira la forma, no las reglas de gitleaks, que piden un final limpio tras la clave."""
+    # También con los trozos unidos: una clave repartida entre carpetas sigue siendo una clave.
+    if any(COMIENZOS.search(re.sub(quitar, "", texto)) for quitar in ("[\\s]", "[\\s/.]", "[\\s/._-]")):
+        return True
+    revuelto = 0
+    for palabra in re.findall(r"[A-Za-z0-9]+", texto):
+        tramos = re.findall(r"[A-Z]?[a-z]+|[A-Z]+|[0-9]+", palabra)
+        cifra_en_medio = re.search(r"[A-Za-z][0-9]+[A-Za-z]", palabra)
+        if len(palabra) >= 40 or (len(palabra) >= 12 and cifra_en_medio):
+            return True
+        # Una palabra normal cambia poco entre mayúsculas, minúsculas y cifras; una al azar, mucho.
+        if 4 <= len(palabra) < 3.5 * len(tramos):
+            revuelto += len(palabra)
+    return revuelto >= 12
+
+
+def decir(*partes):
+    """Única salida del programa. Cada parte se enseña entera o no se enseña."""
+    limpias = []
+    for parte in partes:
+        parte = str(parte)
+        # Sin caracteres raros: un salto de línea en un nombre colaría órdenes en el registro.
+        visible = "".join(x if x.isprintable() else "?" for x in parte)
+        visible = visible.encode("ascii" if visible != parte else "utf-8", "replace").decode()
+        limpias.append("[oculto: parece una clave]" if parece_clave(parte) else visible)
+    sys.stdout.buffer.write(("".join(limpias) + "\n").encode())
+    sys.stdout.buffer.flush()
 
 
 class NoSePudoMirar(Exception):
@@ -77,6 +118,10 @@ def comprobar_reglas(vacia, config):
         raise NoSePudoMirar("las reglas no detectan una clave de prueba")
 
 
+def cuantos(rango):
+    return int(git("rev-list", "--count", rango))
+
+
 def mirar_commits(rango, vacia, config):
     # Se le da la carpeta .git, no la de trabajo: ahí no hay .gitleaksignore que valga.
     carpeta = git("rev-parse", "--absolute-git-dir").decode().strip()
@@ -107,7 +152,7 @@ def mirar_arbol(ahora, destino, config):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(bruto[fin + 1 : fin + 1 + tam])
         pos = fin + 2 + tam
-    print(f"Árbol entero: {len(archivos)} archivos")
+    decir("Árbol entero: ", len(archivos), " archivos")
     return gitleaks(["dir", "."], cwd=destino, config=config)
 
 
@@ -122,41 +167,30 @@ def mirar_subida(vacia, arbol, config):
     es_pr = os.environ.get("ES_PR") == "true"  # en una PR la base puede haber avanzado
 
     if comun and (comun == antes or es_pr) and comun != ahora:
-        print(f"Cambios: {comun[:12]}..{ahora[:12]}")
+        decir("Cambios nuevos: ", cuantos(f"{comun}..{ahora}"), " commits")
         return mirar_commits(f"{comun}..{ahora}", vacia, config)
 
     # Subida forzada, primera subida o base desconocida: no se sabe qué es nuevo.
-    print("Base desconocida o historia reescrita: se mira el árbol entero.")
+    decir("Base desconocida o historia reescrita: se mira el árbol entero.")
     hallazgos = mirar_arbol(ahora, arbol, config)
     # Y los commits, por si una clave entró y salió. En la rama principal, todos.
     principal = os.environ.get("PRINCIPAL", "")
     ref = commit(f"refs/remotes/origin/{principal}") if principal else None
     comun = None
-    if ref and os.environ.get("RAMA") != principal:
+    if ref and os.environ.get("GITHUB_REF_NAME") != principal:
         comun = base_comun(ref, ahora)
     if comun != ahora:
-        print(f"Commits: {comun[:12]}..{ahora[:12]}" if comun else "Commits: toda la historia")
-        hallazgos += mirar_commits(f"{comun}..{ahora}" if comun else ahora, vacia, config)
+        rango = f"{comun}..{ahora}" if comun else ahora
+        decir("Y sus commits: " if comun else "Y toda la historia: ", cuantos(rango), " commits")
+        hallazgos += mirar_commits(rango, vacia, config)
     return hallazgos
 
 
-def nombres_con_clave(nombres, vacia, config):
-    """Los nombres que llevan ellos mismos una clave: tampoco se pueden enseñar."""
-    ocultos = set()
-    for n in nombres:
-        if gitleaks(["stdin"], cwd=vacia, config=config, entrada=os.fsencode(n)):
-            ocultos.add(n)
-    return ocultos
-
-
-def contar(hallazgos, vacia, config):
-    ocultos = nombres_con_clave({h[0] for h in hallazgos}, vacia, config)
-    print("Posibles claves (el valor no se enseña):")
+def contar(hallazgos):
+    decir("Posibles claves (el valor no se enseña):")
     for archivo, linea, regla in sorted(set(hallazgos)):
-        # ascii(): un nombre con saltos de línea no puede colar órdenes en el registro.
-        nombre = "[nombre oculto: lleva una clave]" if archivo in ocultos else ascii(archivo)[1:-1]
-        print(f"  - {nombre}:{linea}  {regla}")
-    print("No basta con borrar la línea: anula la clave en su servicio y crea otra.")
+        decir("  - ", archivo, ":", linea, "  ", regla)
+    decir("No basta con borrar la línea: anula la clave en su servicio y crea otra.")
 
 
 def main():
@@ -180,15 +214,15 @@ def main():
             else:
                 hallazgos = mirar_subida(vacia, arbol, config)
             if hallazgos:
-                contar(hallazgos, vacia, config)
+                contar(hallazgos)
                 return 1
     except NoSePudoMirar as e:
-        print(f"NO SE HA PODIDO MIRAR: {e}. Se da por fallido.")
+        decir("NO SE HA PODIDO MIRAR: ", e, ". Se da por fallido.")
         return 2
     except Exception as e:  # sin traza: podría llevar contenido
-        print(f"NO SE HA PODIDO MIRAR: error {type(e).__name__}. Se da por fallido.")
+        decir("NO SE HA PODIDO MIRAR: error ", type(e).__name__, ". Se da por fallido.")
         return 2
-    print("Sin claves.")
+    decir("Sin claves.")
     return 0
 
 
