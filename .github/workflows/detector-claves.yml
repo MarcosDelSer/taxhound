@@ -1,5 +1,6 @@
 # Busca claves escritas en el código. No publica, no despliega y no usa secretos.
-# Mira solo los cambios nuevos de cada subida o PR; la historia anterior ya se revisó (28-12-2026).
+# Mira los cambios nuevos de cada subida o PR. Si no se sabe qué es nuevo (rama nueva, subida
+# forzada), mira el árbol entero. En el registro salen archivo, línea y regla, nunca la clave.
 # Si salta: no basta con borrar la línea. Anula la clave en su servicio y crea otra.
 name: detector-claves
 
@@ -52,14 +53,8 @@ jobs:
           ANTES: ${{ github.event.pull_request.base.sha || github.event.before }}
           AHORA: ${{ github.event.pull_request.head.sha || github.sha }}
           PRINCIPAL: ${{ github.event.repository.default_branch }}
+          RAMA: ${{ github.ref_name }}
+          ES_PR: ${{ github.event_name == 'pull_request' }}
         run: |
-          set -euo pipefail
-          # Rama nueva o historia reescrita: comparar con la rama principal.
-          if ! git merge-base --is-ancestor "$ANTES" "$AHORA" 2>/dev/null; then
-            ANTES=$(git merge-base "origin/$PRINCIPAL" "$AHORA" 2>/dev/null || true)
-          fi
-          rango="$AHORA"
-          if [ -n "$ANTES" ]; then rango="$ANTES..$AHORA"; fi
-          echo "Rango: $rango"
-          "$HOME/herramientas/gitleaks" git . --config .gitleaks.toml --redact --no-banner --verbose \
-            --log-opts="--full-history -m $rango"
+          export GITLEAKS="$HOME/herramientas/gitleaks"
+          python3 -I .github/detector-claves/detector.py
