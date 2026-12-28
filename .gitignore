@@ -11,3 +11,11 @@ sessions/
 downloads/
 *.n43
 !tests/fixtures/*.n43
+
+# Claves y copias locales: nunca al repositorio
+.env*
+!.env.example
+.history/
+.next/
+# Parches sueltos. Si uno es parte del proyecto: git add -f
+*.patch

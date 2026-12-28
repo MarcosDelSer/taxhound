@@ -1,0 +1,12 @@
+# Reglas del detector de claves. Las excepciones son solo para datos de prueba ya revisados:
+# archivo concreto Y valor concreto, nunca carpetas enteras.
+title = "detector-claves"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-clave-secreta"
+description = "Clave secreta o de gestión de Supabase"
+regex = '''\b(sb_secret_[A-Za-z0-9_-]{20,}|sbp_[0-9a-f]{40})'''
+keywords = ["sb_secret_", "sbp_"]
