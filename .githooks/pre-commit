@@ -1,0 +1,11 @@
+#!/bin/sh
+# Opcional. Para activarlo en tu copia:  git config core.hooksPath .githooks
+# Frena el commit si lleva una clave. Sin gitleaks o sin Python deja pasar y avisa:
+# el detector de GitHub lo mirará igualmente al subir.
+for programa in gitleaks python3; do
+  if ! command -v "$programa" >/dev/null 2>&1; then
+    echo "detector-claves: falta $programa; no se comprueba aquí." >&2
+    exit 0
+  fi
+done
+exec python3 "$(git rev-parse --show-toplevel)/.github/detector-claves/detector.py" --preparado

@@ -1,0 +1,82 @@
+# Reglas del detector de claves. Las excepciones son solo para datos de prueba ya revisados:
+# archivo concreto Y valor concreto, nunca carpetas enteras.
+title = "detector-claves"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-clave-secreta"
+description = "Clave secreta o de gestión de Supabase"
+regex = '''(?:\b|\\[nrt])(sb_secret_[A-Za-z0-9_-]{20,}|sbp_[0-9a-f]{40})'''
+keywords = ["sb_secret_", "sbp_"]
+
+# Las reglas de fábrica piden una comilla o un espacio detrás y fallan en los cuadernos
+# (.ipynb), donde la comilla va escrita \" y el salto de línea \n. Estas no lo piden.
+[[rules]]
+id = "anthropic-clave"
+description = "Clave de Anthropic: API, administración o token de suscripción"
+regex = '''(sk-ant-[a-z]{2,8}[0-9]{2}-[A-Za-z0-9_-]{20,})'''
+entropy = 3
+keywords = ["sk-ant-"]
+
+[[rules]]
+id = "openai-clave"
+description = "Clave de OpenAI"
+regex = '''(sk-[A-Za-z0-9_-]{16,}T3BlbkFJ[A-Za-z0-9_-]{16,})'''
+entropy = 3
+keywords = ["t3blbkfj"]
+
+[[rules]]
+id = "google-clave"
+description = "Clave de API o secreto de cliente de Google"
+regex = '''(?:\b|\\[nrt])(AIza[A-Za-z0-9_-]{35}|GOCSPX-[A-Za-z0-9_-]{28})'''
+entropy = 3
+keywords = ["aiza", "gocspx-"]
+
+[[rules]]
+id = "jwt-tras-salto"
+description = "JWT (también service_role) pegado a un salto de línea dentro de un cuaderno o un JSON"
+regex = '''\\[nrt](ey[A-Za-z0-9_-]{17,}\.ey[A-Za-z0-9_-]{17,}\.[A-Za-z0-9_-]{10,})'''
+entropy = 3
+keywords = ["ey"]
+
+[[rules]]
+id = "stripe-clave"
+description = "Clave de Stripe"
+regex = '''(?:\b|\\[nrt])((?:sk|rk)_(?:test|live|prod)_[A-Za-z0-9]{10,99})'''
+entropy = 2
+keywords = ["sk_", "rk_"]
+
+[[rules]]
+id = "aws-tras-salto"
+description = "Clave de AWS pegada a un salto de línea dentro de un cuaderno o un JSON"
+regex = '''\\[nrt]((?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b'''
+entropy = 3
+keywords = ["a3t", "akia", "asia", "abia", "acca"]
+
+[[rules]]
+id = "telegram-bot"
+description = "Token de bot de Telegram"
+regex = '''(?:\b|\\[nrt])([0-9]{8,10}:AA[A-Za-z0-9_-]{33})'''
+entropy = 3
+keywords = [":aa"]
+
+[[rules]]
+id = "postgres-url"
+description = "URL de Postgres con contraseña"
+regex = '''(?i)postgres(?:ql)?(?:\+[a-z0-9]+)?://[^\s:@/'"`]*:([^\s@'"`]+)@'''
+secretGroup = 1
+keywords = ["postgres"]
+
+  # Contraseñas que no lo son: valores de relleno exactos y variables sin resolver.
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = [
+    '''^(?:postgres|password|PASSWORD|\*+|\.{3}|%s)$''',
+    '''^\$\{[A-Za-z_][A-Za-z0-9_]*\}$''',
+    '''^\$[A-Z_][A-Z0-9_]*$''',
+    '''^\{[A-Za-z_][A-Za-z0-9_.]*\}$''',
+    '''^<[A-Za-z_-]+>$''',
+    '''^\[[A-Z_-]+\]$''',
+  ]
