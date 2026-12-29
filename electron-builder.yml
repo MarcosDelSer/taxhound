@@ -38,6 +38,8 @@ linux:
     - target: AppImage
       arch: [x64]
 deb:
+  afterInstall: scripts/deb-despues-de-instalar.sh
+  afterRemove: scripts/deb-despues-de-quitar.sh
   # Las que electron-builder pone de serie y libasound2: sin ella no arranca en un Debian recién instalado.
   depends:
     - libgtk-3-0 | libgtk-3-0t64

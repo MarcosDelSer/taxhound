@@ -3,6 +3,8 @@
 Aún **no hay una versión publicada**. Los instaladores se pueden construir desde el código o con el
 flujo «Instaladores» de GitHub Actions, que los guarda como archivos de la ejecución.
 
+En Ubuntu 23.10 o posterior usa el `.deb`: el sistema puede impedir que el AppImage arranque.
+
 No hace falta instalar Node ni nada más para usar el programa ya construido.
 
 | Sistema | Archivo | Pasos |
