@@ -1,5 +1,6 @@
 import type { BankTransaction, Invoice } from '../model/types'
 import { esFecha } from '../model/fechas'
+import { descartado, porDecidir, textoRepetidos } from '../model/repetidos'
 import { clasificar } from './clasificacion'
 import reglas from './config/es-modelo130.json'
 
@@ -301,10 +302,12 @@ function calcularConDatosDeHoy(
   let gastos = 0
   let retenciones = 0
   let pendientes = 0
+  let repetidos = 0
   let hayInversion = false
   let sinFecha = 0
   const conActividad = new Set<Trimestre>()
   for (const tx of transactions) {
+    if (descartado(tx)) continue
     const fechaBien = esFecha(tx.bookingDate)
     if (fechaBien && tx.bookingDate > fin) continue
     const c = clasificar(tx, tx.matchedInvoiceId ? facturas.get(tx.matchedInvoiceId) : undefined)
@@ -319,7 +322,8 @@ function calcularConDatosDeHoy(
       continue
     }
     if (!c.ok) {
-      pendientes++
+      if (porDecidir(tx)) repetidos++
+      else pendientes++
       continue
     }
     const e = c.efecto
@@ -336,6 +340,7 @@ function calcularConDatosDeHoy(
       `Hay ${pendientes} ${pendientes === 1 ? 'movimiento' : 'movimientos'} por revisar entre el 1 de enero y el fin del trimestre.`
     )
   }
+  if (repetidos > 0) motivos.push(textoRepetidos(repetidos))
   if (sinFecha > 0) motivos.push(motivoSinFecha(sinFecha))
   const amortizacion = datos(trimestre).amortizacionAcumuladaCents
   if (amortizacion !== undefined && !(Number.isFinite(amortizacion) && amortizacion >= 0)) {

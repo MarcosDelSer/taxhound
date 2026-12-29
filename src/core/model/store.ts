@@ -1,14 +1,22 @@
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { BankTransaction, ClasificacionFiscal, Invoice, ProviderConfig } from './types'
+import type {
+  BankTransaction,
+  ClasificacionFiscal,
+  DecisionRepetido,
+  Invoice,
+  ProviderConfig
+} from './types'
 import type { PerfilFiscal } from '../tax/modelo130'
+import { marcarRepetidos } from './repetidos'
 import { FICHEROS, VALIDAR, type Fichero } from './validar'
 
 /**
  * Versión de los datos en disco. Al subirla, la primera apertura copia todo en `copias/` antes de tocar nada.
  * 2: «lo mismo que sale aquí» guarda las casillas presentadas, en vez de volver a calcularlas.
+ * 3: posibles repetidos. Un programa anterior no los conoce y los sumaría dos veces.
  */
-export const VERSION_DATOS = 2
+export const VERSION_DATOS = 3
 
 export class DatosDanados extends Error {
   constructor(fichero: string, anterior: string | undefined) {
@@ -205,7 +213,7 @@ export class Store {
   mergeTransactions(incoming: BankTransaction[]): Promise<BankTransaction[]> {
     return this.actualizarTransacciones((existing) => {
       const byId = new Map(existing.map((t) => [t.id, t]))
-      for (const tx of incoming) {
+      for (const tx of marcarRepetidos(existing, incoming)) {
         const prev = byId.get(tx.id)
         // Keep reconciliation results across re-syncs.
         byId.set(
@@ -215,7 +223,8 @@ export class Store {
                 ...tx,
                 matchedInvoiceId: prev.matchedInvoiceId,
                 category: prev.category ?? tx.category,
-                fiscal: prev.fiscal
+                fiscal: prev.fiscal,
+                repetido: prev.repetido
               }
             : tx
         )
@@ -233,6 +242,23 @@ export class Store {
     const elegidos = new Set(ids)
     return this.actualizarTransacciones((all) =>
       all.map((t) => (elegidos.has(t.id) ? { ...t, fiscal: fiscal ?? undefined } : t))
+    )
+  }
+
+  /** Decide sobre los posibles repetidos. Nada se borra y se puede cambiar; `null` lo deja otra vez por decidir. */
+  decidirRepetido(ids: string[], decision: DecisionRepetido | null): Promise<BankTransaction[]> {
+    const elegidos = new Set(ids)
+    return this.actualizarTransacciones((all) =>
+      all.map((t) =>
+        t.repetido && elegidos.has(t.id)
+          ? {
+              ...t,
+              repetido: { de: t.repetido.de, decision: decision ?? undefined },
+              // Una factura solo puede estar casada con el que cuenta.
+              matchedInvoiceId: decision === 'distinto' ? t.matchedInvoiceId : undefined
+            }
+          : t
+      )
     )
   }
 

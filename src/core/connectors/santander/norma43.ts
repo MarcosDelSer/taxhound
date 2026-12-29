@@ -125,6 +125,38 @@ const sinCierre = (): Error =>
     `Norma 43: falta el final del extracto (registros 33 y 88). Está cortado: vuelve a descargarlo. ${NADA_IMPORTADO}`
   )
 
+/** Días que cubre un extracto: los que dice y los de sus movimientos. */
+function dias(s: Norma43Statement): { desde: string; hasta: string } | null {
+  const fechas = [s.desde, s.hasta, ...s.transactions.map((t) => t.bookingDate)].filter((f) => f !== undefined).sort()
+  return fechas.length > 0 ? { desde: fechas[0], hasta: fechas[fechas.length - 1] } : null
+}
+
+/**
+ * Extractos de la misma cuenta y divisa que comparten días con movimientos. Los movimientos idénticos ya
+ * han hecho rechazar el fichero; aquí queda el caso de uno repetido con otro texto, que solo ve una persona.
+ */
+export function avisosDeSolape(statements: Norma43Statement[]): string[] {
+  const avisos: string[] = []
+  for (const [i, a] of statements.entries()) {
+    for (const b of statements.slice(i + 1)) {
+      if (a.account.id !== b.account.id || a.currency !== b.currency) continue
+      const da = dias(a)
+      const db = dias(b)
+      if (!da || !db) continue
+      const desde = da.desde > db.desde ? da.desde : db.desde
+      const hasta = da.hasta < db.hasta ? da.hasta : db.hasta
+      const hay = [...a.transactions, ...b.transactions].some((t) => t.bookingDate >= desde && t.bookingDate <= hasta)
+      if (hay) {
+        avisos.push(
+          `La cuenta ${a.account.id} viene más de una vez en el fichero y sus extractos coinciden del ${desde} al ` +
+            `${hasta}. Comprueba que en esos días no haya ningún movimiento repetido.`
+        )
+      }
+    }
+  }
+  return avisos
+}
+
 export function parseNorma43(content: string): Norma43Statement[] {
   // \x1a: marca de fin de fichero que añaden algunos programas antiguos.
   const lines = content.split(/\r?\n/).map((l) => l.replace(/[\s\x1a]+$/, ''))
@@ -140,6 +172,8 @@ export function parseNorma43(content: string): Norma43Statement[] {
   let lastTx: BankTransaction | null = null
   /** Two identical movements on the same day are two movements, not a duplicate. */
   const seen = new Map<string, number>()
+  /** En qué extracto del fichero salió cada movimiento por primera vez. */
+  const extractoDe = new Map<string, Norma43Statement>()
 
   for (const [i, line] of lines.entries()) {
     if (line === '') continue
@@ -192,6 +226,19 @@ export function parseNorma43(content: string): Norma43Statement[] {
           )
           .digest('hex')
           .slice(0, 16)
+        // Dos iguales dentro de un extracto son dos: su cierre lo confirma. En dos extractos de la misma
+        // cuenta no hay forma de saber si es uno repetido o dos, y sumar de más no se notaría.
+        const clave = `${current.currency}|${hash}`
+        const primero = extractoDe.get(clave) ?? current
+        if (primero !== current) {
+          throw new Error(
+            `Norma 43, línea ${linea}: la cuenta ${current.account.id} viene más de una vez en el fichero y el ` +
+              `movimiento del ${bookingDate} de ${(amountCents / 100).toFixed(2)} ${current.currency} está en dos de sus ` +
+              'extractos. Contaría doble. Descarga un solo extracto que cubra todo el periodo. ' +
+              NADA_IMPORTADO
+          )
+        }
+        extractoDe.set(clave, current)
         const repeats = seen.get(hash) ?? 0
         seen.set(hash, repeats + 1)
         const id = repeats === 0 ? hash : `${hash}-${repeats + 1}`

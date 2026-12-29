@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs'
 import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
-import { euros, inRange, invoiceLabel, ivaNeto, type ReportData } from './format'
+import { etiquetaFiscal, euros, inRange, invoiceLabel, ivaNeto, type ReportData } from './format'
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -53,6 +53,7 @@ export function buildReportHtml(data: ReportData): string {
         <td>${escapeHtml(t.description).slice(0, 120)}</td>
         <td class="num ${t.amountCents < 0 ? 'neg' : 'pos'}">${euros(t.amountCents, t.currency)}</td>
         <td>${t.category ?? ''}</td>
+        <td>${etiquetaFiscal(t)}</td>
         <td>${escapeHtml(invoiceLabel(data, t.matchedInvoiceId))}</td>
       </tr>`
     )
@@ -103,8 +104,8 @@ export function buildReportHtml(data: ReportData): string {
   }
 
   <h2>Movimientos</h2>
-  <table><thead><tr><th>Fecha</th><th>Descripción</th><th class="num">Importe</th><th>Categoría</th><th>Factura</th></tr></thead>
-  <tbody>${txRows || '<tr><td colspan="5">Sin movimientos en el periodo</td></tr>'}</tbody></table>
+  <table><thead><tr><th>Fecha</th><th>Descripción</th><th class="num">Importe</th><th>Categoría</th><th>Clasificación</th><th>Factura</th></tr></thead>
+  <tbody>${txRows || '<tr><td colspan="6">Sin movimientos en el periodo</td></tr>'}</tbody></table>
 
   <p class="disclaimer">${AVISO}</p>
 </body></html>`

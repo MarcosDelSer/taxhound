@@ -55,6 +55,7 @@ Enseña el motivo, no un cero, si:
 
 - falta confirmar que están todos los movimientos de algún trimestre desde enero;
 - queda algún movimiento por revisar;
+- hay un «posible repetido» sin decidir: misma cuenta, fecha e importe que otro ya guardado de otro extracto;
 - no se sabe qué se presentó en los trimestres anteriores;
 - falta un dato fiscal: modalidad, rendimiento del año anterior o, en 2027, cifra de negocios;
 - hay un bien de inversión sin su amortización, también si es de otro año;

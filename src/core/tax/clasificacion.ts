@@ -1,4 +1,5 @@
 import type { BankTransaction, Invoice } from '../model/types'
+import { descartado, porDecidir } from '../model/repetidos'
 
 /** Importes con signo: un ingreso devuelto o un gasto reembolsado restan. */
 export interface EfectoFiscal {
@@ -55,6 +56,8 @@ function desgloseDeFactura(factura: Invoice | undefined, total: number): Desglos
  * Un cobro sin factura puede ser una venta, un traspaso propio o una devolución; solo lo sabe la persona.
  */
 export function clasificar(tx: BankTransaction, factura?: Invoice): Clasificado {
+  if (descartado(tx)) return { ok: true, efecto: NADA }
+  if (porDecidir(tx)) return { ok: false, motivo: 'Posible repetido' }
   const c = tx.fiscal
   if (c?.tipo === 'ajeno') return { ok: true, efecto: NADA }
   if (tx.currency !== 'EUR') return { ok: false, motivo: 'No está en euros' }

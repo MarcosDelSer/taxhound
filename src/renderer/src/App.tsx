@@ -196,6 +196,9 @@ export default function App(): JSX.Element {
             onClasificar={(ids, fiscal) =>
               void run('Clasificar', () => window.taxhound.clasificar(ids, fiscal))
             }
+            onDecidir={(id, decision) =>
+              void run('Decidir repetido', () => window.taxhound.decidirRepetido([id], decision))
+            }
           />
 
           <Summary summary={summary} />
