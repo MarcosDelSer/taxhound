@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs'
-import { inRange, invoiceLabel, type ReportData } from './format'
+import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
+import { SIN_CIFRA, etiquetaFiscal, inRange, invoiceLabel, type ReportData } from './format'
 
 const money = '#,##0.00 "€"'
 
@@ -17,8 +18,9 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
     { header: 'Base gastos', key: 'eb', width: 16, style: { numFmt: money } },
     { header: 'IVA soportado', key: 'vp', width: 16, style: { numFmt: money } },
     { header: 'Retenciones IRPF', key: 'wh', width: 18, style: { numFmt: money } },
-    { header: 'Resultado IVA (303)', key: 'vr', width: 20, style: { numFmt: money } },
-    { header: 'Pago fracc. est. (130)', key: 'it', width: 20, style: { numFmt: money } }
+    { header: 'IVA neto orientativo', key: 'vr', width: 20, style: { numFmt: money } },
+    { header: 'Movimientos por revisar', key: 'pn', width: 22 },
+    { header: 'Importe por revisar', key: 'pc', width: 20, style: { numFmt: money } }
   ]
   for (const q of [...summary.quarters, summary.totals]) {
     resumen.addRow({
@@ -28,12 +30,34 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
       eb: q.expenseBaseCents / 100,
       vp: q.vatPaidCents / 100,
       wh: q.withholdingCents / 100,
-      vr: q.vatReturnCents / 100,
-      it: q.estimatedIncomeTaxCents / 100
+      vr: q.vatReturnCents === undefined ? SIN_CIFRA : q.vatReturnCents / 100,
+      pn: q.pendingCount,
+      pc: q.pendingCents / 100
     })
   }
   resumen.getRow(1).font = { bold: true }
   resumen.lastRow!.font = { bold: true }
+  resumen.addRow([])
+  resumen.addRow([AVISO])
+  for (const a of summary.avisos) resumen.addRow([a])
+
+  const irpf = wb.addWorksheet('IRPF modelo 130')
+  irpf.columns = [
+    { header: 'Trimestre', key: 'q', width: 12 },
+    { header: 'Casilla o motivo', key: 'c', width: 70 },
+    { header: 'Importe', key: 'v', width: 16, style: { numFmt: money } }
+  ]
+  irpf.getRow(1).font = { bold: true }
+  for (const r of summary.modelo130) {
+    irpf.addRow({ q: titulo130(r), c: lectura130(r) }).font = { bold: true }
+    if (r.casillas) {
+      for (const f of FILAS_130) irpf.addRow({ c: f.texto, v: r.casillas[f.clave] / 100 })
+    }
+    for (const m of [...r.motivos, ...(r.avisos ?? [])]) irpf.addRow({ c: m })
+    for (const n of r.normas ?? []) irpf.addRow({ c: `${n.texto} ${n.url}` })
+  }
+  irpf.addRow([])
+  irpf.addRow({ c: AVISO })
 
   const movimientos = wb.addWorksheet('Movimientos')
   movimientos.columns = [
@@ -42,6 +66,7 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
     { header: 'Descripción', key: 'desc', width: 50 },
     { header: 'Importe', key: 'a', width: 14, style: { numFmt: money } },
     { header: 'Categoría', key: 'c', width: 16 },
+    { header: 'Clasificación fiscal', key: 'f', width: 20 },
     { header: 'Factura casada', key: 'm', width: 30 }
   ]
   for (const t of inRange(data)) {
@@ -51,12 +76,13 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
       desc: t.description,
       a: t.amountCents / 100,
       c: t.category ?? '',
+      f: etiquetaFiscal(t),
       m: invoiceLabel(data, t.matchedInvoiceId)
     })
   }
   movimientos.getRow(1).font = { bold: true }
 
-  const gastos = wb.addWorksheet('Gastos por categoría')
+  const gastos = wb.addWorksheet('Salidas por categoría')
   gastos.columns = [
     { header: 'Categoría', key: 'c', width: 20 },
     { header: 'Total', key: 't', width: 14, style: { numFmt: money } },

@@ -40,13 +40,19 @@ export interface InvoiceConnector extends ProviderConnector {
   fetchInvoices(ctx: ConnectorContext, config: ProviderConfig, range: DateRange): Promise<Invoice[]>
 }
 
+/** Movimientos leídos y lo que la persona debe saber de ellos. */
+export interface ExtractoLeido {
+  transactions: BankTransaction[]
+  avisos: string[]
+}
+
 export interface BankConnector extends ProviderConnector {
   kind: 'bank'
   fetchTransactions(
     ctx: ConnectorContext,
     config: ProviderConfig,
     range: DateRange
-  ): Promise<BankTransaction[]>
+  ): Promise<ExtractoLeido>
 }
 
 export type AnyConnector = InvoiceConnector | BankConnector

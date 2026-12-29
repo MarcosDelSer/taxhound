@@ -2,9 +2,43 @@ import path from 'path'
 import { existsSync, promises as fs } from 'fs'
 import type { Page } from 'playwright'
 import type { BankTransaction, DateRange, ProviderConfig } from '../../model/types'
-import type { BankConnector, ConnectorContext } from '../types'
+import type { BankConnector, ConnectorContext, ExtractoLeido } from '../types'
 import { newContextWithSession, saveSession } from '../types'
-import { parseNorma43 } from './norma43'
+import { avisosDeSolape, parseNorma43, type Norma43Statement } from './norma43'
+import { esFecha } from '../../model/fechas'
+
+export function avisosDelExtracto(statements: Norma43Statement[], range?: DateRange): string[] {
+  const avisos = avisosDeSolape(statements)
+  for (const s of statements) {
+    const raros = s.transactions.filter(
+      (t) => (s.desde && t.bookingDate < s.desde) || (s.hasta && t.bookingDate > s.hasta)
+    ).length
+    if (raros > 0) {
+      avisos.push(
+        `${raros} de los movimientos tienen fecha fuera del periodo del propio extracto (${s.desde} a ${s.hasta}). Revísalos.`
+      )
+    }
+  }
+  if (!range || !esFecha(range.from) || !esFecha(range.to)) return avisos
+
+  const fuera = statements
+    .flatMap((s) => s.transactions)
+    .filter((t) => t.bookingDate < range.from || t.bookingDate > range.to).length
+  if (fuera > 0) {
+    avisos.push(
+      `${fuera} ${fuera === 1 ? 'movimiento cae' : 'movimientos caen'} fuera del periodo elegido (${range.from} a ${range.to}). ` +
+        'También se han guardado: cambia las fechas para verlos.'
+    )
+  }
+  for (const s of statements) {
+    if ((s.desde && s.desde > range.from) || (s.hasta && s.hasta < range.to)) {
+      avisos.push(
+        `El extracto solo cubre del ${s.desde ?? '?'} al ${s.hasta ?? '?'}. Para el resto del periodo elegido hace falta otro.`
+      )
+    }
+  }
+  return avisos
+}
 
 const LOGIN_URL = 'https://particulares.bancosantander.es/login/'
 
@@ -63,7 +97,7 @@ export class SantanderConnector implements BankConnector {
     ctx: ConnectorContext,
     config: ProviderConfig,
     range: DateRange
-  ): Promise<BankTransaction[]> {
+  ): Promise<ExtractoLeido> {
     const context = await newContextWithSession(ctx, config.id)
     const page = await context.newPage()
     try {
@@ -110,7 +144,7 @@ export class SantanderConnector implements BankConnector {
       await download.saveAs(filePath)
       await saveSession(ctx, config.id, context)
       ctx.onStatus('Santander: statement downloaded')
-      return this.importStatementFile(filePath, range)
+      return this.leerExtracto(filePath, range)
     } finally {
       await context.close()
     }
@@ -119,14 +153,20 @@ export class SantanderConnector implements BankConnector {
   /**
    * Parse a Norma 43 file (downloaded automatically, or manually by the user
    * from web banking: Cuentas → Movimientos → Exportar → Norma 43).
+   *
+   * Se guarda todo lo que trae el fichero, también lo que cae fuera del periodo de la pantalla:
+   * descartarlo dejaría creer que «están todos». Lo que queda fuera se avisa.
    */
-  async importStatementFile(filePath: string, range?: DateRange): Promise<BankTransaction[]> {
+  async leerExtracto(filePath: string, range?: DateRange): Promise<ExtractoLeido> {
     const buffer = await fs.readFile(filePath)
     // Spanish banks emit Norma 43 in latin1 more often than utf8.
     const content = buffer.toString('latin1')
     const statements = parseNorma43(content)
     const transactions = statements.flatMap((s) => s.transactions)
-    if (!range) return transactions
-    return transactions.filter((t) => t.bookingDate >= range.from && t.bookingDate <= range.to)
+    return { transactions, avisos: avisosDelExtracto(statements, range) }
+  }
+
+  async importStatementFile(filePath: string): Promise<BankTransaction[]> {
+    return (await this.leerExtracto(filePath)).transactions
   }
 }

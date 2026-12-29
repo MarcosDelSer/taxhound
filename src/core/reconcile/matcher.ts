@@ -1,4 +1,5 @@
 import type { BankTransaction, Invoice } from '../model/types'
+import { descartado, porDecidir } from '../model/repetidos'
 
 /**
  * Match downloaded invoices against bank movements so the tax engine can use
@@ -48,6 +49,8 @@ export function matchInvoices(
     const candidates = result.filter(
       (t) =>
         !takenTx.has(t.id) &&
+        !porDecidir(t) &&
+        !descartado(t) &&
         Math.sign(t.amountCents) === wantSign &&
         Math.abs(t.amountCents) === invoice.totalCents &&
         daysBetween(t.bookingDate, invoice.issueDate) <= windowDays

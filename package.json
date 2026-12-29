@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Open-source tax assistant: downloads your invoices and bank movements with Playwright, reconciles them, and generates a tax summary as PDF, CSV or Excel.",
   "main": "./out/main/index.js",
-  "author": "Marcos del Ser <marcos.delser@gmail.com>",
+  "author": "Marcos del Ser",
   "license": "MIT",
   "homepage": "https://github.com/MarcosDelSer/taxhound",
   "repository": {
@@ -17,9 +17,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "postinstall": "electron-builder install-app-deps",
-    "dist:mac": "electron-vite build && electron-builder --mac",
-    "dist:win": "electron-vite build && electron-builder --win",
-    "dist": "electron-vite build && electron-builder --mac --win"
+    "dist:mac": "electron-vite build && electron-builder --mac --publish never",
+    "dist:win": "electron-vite build && electron-builder --win --publish never",
+    "dist": "electron-vite build && electron-builder --publish never",
+    "dist:linux": "electron-vite build && electron-builder --linux --publish never"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
@@ -29,13 +30,21 @@
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
-    "electron-vite": "^2.3.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2",
+    "vite": "^7.0.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    },
+    "tar": "^8.2.3"
   }
 }

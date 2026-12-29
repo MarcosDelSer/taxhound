@@ -1,0 +1,112 @@
+# Construye los instaladores, los instala en una máquina limpia y los prueba.
+# Los guarda como archivos de la ejecución. No publica versiones ni usa secretos.
+name: Instaladores
+
+on:
+  workflow_dispatch:
+  workflow_call: # Lo usa release.yml antes de preparar un borrador.
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'electron-builder.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/instaladores.yml'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, sistema: linux }
+          - { os: macos-latest, sistema: mac }
+          - { os: windows-latest, sistema: win }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:${{ matrix.sistema }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.sistema }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.deb
+            dist/*.AppImage
+          retention-days: 14
+
+  probar:
+    name: probar ${{ matrix.archivo }}
+    needs: construir
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, sistema: linux, archivo: linux-amd64.deb }
+          - { os: ubuntu-24.04, sistema: linux, archivo: linux-x86_64.AppImage }
+          - { os: macos-latest, sistema: mac, archivo: mac-arm64.dmg }
+          # La última máquina con Intel de GitHub se retira en otoño de 2027.
+          - { os: macos-15-intel, sistema: mac, archivo: mac-x64.dmg }
+          - { os: windows-latest, sistema: win, archivo: win-x64.exe }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      # Sin el código ni node_modules: solo el instalador, como lo recibe una persona.
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-${{ matrix.sistema }}
+      - name: Linux, .deb
+        if: matrix.archivo == 'linux-amd64.deb'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb ./TaxHound-*-linux-amd64.deb
+          xvfb-run -a taxhound --autoprueba=resultado.json
+          grep '"ok":true' resultado.json
+      # Ubuntu 23.10 y posteriores impiden a un AppImage aislar sus procesos (docs/INSTALAR.md).
+      # Se permite aquí para probarlo como en otro Linux; la nota de la versión lo dice.
+      - name: Linux, AppImage
+        if: matrix.archivo == 'linux-x86_64.AppImage'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libfuse2t64
+          chmod +x TaxHound-*-linux-x86_64.AppImage
+          xvfb-run -a ./TaxHound-*-linux-x86_64.AppImage --autoprueba="$PWD/resultado.json"
+          grep '"ok":true' resultado.json
+      - name: Mac
+        if: matrix.sistema == 'mac'
+        env:
+          ARCHIVO: ${{ matrix.archivo }}
+        run: |
+          uname -m
+          hdiutil attach -nobrowse -mountpoint /tmp/taxhound TaxHound-*-"$ARCHIVO"
+          cp -R /tmp/taxhound/TaxHound.app "$HOME/TaxHound.app"
+          codesign --verify --deep --strict "$HOME/TaxHound.app"
+          "$HOME/TaxHound.app/Contents/MacOS/TaxHound" --autoprueba=resultado.json
+          grep '"ok":true' resultado.json
+      - name: Windows
+        if: matrix.sistema == 'win'
+        shell: pwsh
+        run: |
+          $instalador = (Get-ChildItem TaxHound-*-win-x64.exe).FullName
+          Start-Process $instalador -ArgumentList '/S' -Wait
+          $programa = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter TaxHound.exe | Select-Object -First 1
+          if (-not $programa) { throw 'No se ha instalado' }
+          Start-Process $programa.FullName -ArgumentList "--autoprueba=$PWD\resultado.json" -Wait
+          Get-Content resultado.json
+          if (-not (Select-String -Path resultado.json -Pattern '"ok":true' -Quiet)) { exit 1 }
