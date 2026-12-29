@@ -4,11 +4,11 @@ import type { Page } from 'playwright'
 import type { BankTransaction, DateRange, ProviderConfig } from '../../model/types'
 import type { BankConnector, ConnectorContext, ExtractoLeido } from '../types'
 import { newContextWithSession, saveSession } from '../types'
-import { parseNorma43, type Norma43Statement } from './norma43'
+import { avisosDeSolape, parseNorma43, type Norma43Statement } from './norma43'
 import { esFecha } from '../../model/fechas'
 
 export function avisosDelExtracto(statements: Norma43Statement[], range?: DateRange): string[] {
-  const avisos: string[] = []
+  const avisos = avisosDeSolape(statements)
   for (const s of statements) {
     const raros = s.transactions.filter(
       (t) => (s.desde && t.bookingDate < s.desde) || (s.hasta && t.bookingDate > s.hasta)

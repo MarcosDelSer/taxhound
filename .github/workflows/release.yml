@@ -1,24 +1,39 @@
+# Una etiqueta «v…» prepara un BORRADOR con los instaladores ya probados. Nunca publica:
+# publicarlo es un paso a mano en GitHub. Si la autoprueba falla en un sistema, no se crea nada.
 name: Release
 
 on:
   push:
     tags: ['v*']
 
+permissions:
+  contents: read
+
 jobs:
-  build:
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  # Construye, instala y pasa la autoprueba en Windows, Mac y Linux.
+  instaladores:
+    uses: ./.github/workflows/instaladores.yml
+
+  borrador:
+    needs: instaladores
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Los mismos archivos que se acaban de probar, sin volver a construirlos.
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - name: Build installers
-        run: npx electron-vite build && npx electron-builder --publish always
+          pattern: instalador-*
+          merge-multiple: true
+          path: instaladores
+      - name: Preparar el borrador
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ETIQUETA: ${{ github.ref_name }}
+        run: |
+          gh release create "$ETIQUETA" --draft --prerelease --verify-tag \
+            --title "TaxHound $ETIQUETA" \
+            --notes "Instaladores sin firmar, probados en Windows, Mac y Linux. Cómo instalarlos: docs/INSTALAR.md" \
+            instaladores/*.exe instaladores/*.dmg instaladores/*.deb instaladores/*.AppImage

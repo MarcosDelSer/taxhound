@@ -4,6 +4,7 @@ name: Instaladores
 
 on:
   workflow_dispatch:
+  workflow_call: # Lo usa release.yml antes de preparar un borrador.
   pull_request:
     paths:
       - 'src/**'
@@ -12,6 +13,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/instaladores.yml'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: read

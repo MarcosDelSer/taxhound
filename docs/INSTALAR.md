@@ -52,3 +52,6 @@ npm run dist:win     # o dist:mac, o dist:linux
 ```
 
 El resultado queda en `dist/`. Ninguno de estos comandos publica nada.
+
+Al subir una etiqueta `v…`, GitHub construye los instaladores, los prueba en Windows, Mac y Linux y, solo si
+todo pasa, prepara un **borrador** de versión. Publicarlo es siempre un paso a mano.
