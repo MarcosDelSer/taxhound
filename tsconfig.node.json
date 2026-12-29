@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["src/main/**/*", "src/preload/**/*", "src/core/**/*", "tests/**/*"]
+  "include": ["src/main/**/*", "src/preload/**/*", "src/core/**/*", "tests/**/*.ts"]
 }

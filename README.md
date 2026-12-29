@@ -124,7 +124,12 @@ its official source). A new year is not computed until its rules are added there
   A movement is only taken as the same one if the bank gives it the same details and currency and both
   statements show the same day (same balance at the start of the day). Any other movement with the same account,
   currency, date and amount is saved and marked as *posible repetido*, and there is no figure until you say
-  whether it is the same one or a different one. Nothing is deleted.
+  whether it is the same one or a different one. Nothing is deleted. If one statement shows two equal
+  movements, they are two: TaxHound does not let you mark both as the one already saved.
+- **Download whole days**: ask your bank for statements that end yesterday or earlier, not today. Two downloads
+  cut in the middle of the same day can hide a movement. Example: a 300 € payment comes in, is returned, and
+  comes in again. If the first file stops after the first payment, the second one starts just before the last,
+  and neither shows the return, both look like the same payment and TaxHound counts one, **without a warning**.
 - **CSV**: text that a spreadsheet would run as a formula is written with a leading apostrophe.
 - **2FA/SCA**: required by your bank and fully supported — syncing is semi-attended (you
   approve the push on your phone).

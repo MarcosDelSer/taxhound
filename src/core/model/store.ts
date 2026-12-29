@@ -8,7 +8,7 @@ import type {
   ProviderConfig
 } from './types'
 import type { PerfilFiscal } from '../tax/modelo130'
-import { unirExtractos } from './repetidos'
+import { repartirMismos, unirExtractos } from './repetidos'
 import { FICHEROS, VALIDAR, type Fichero } from './validar'
 
 /**
@@ -229,11 +229,16 @@ export class Store {
     )
   }
 
-  /** Decide sobre los posibles repetidos. Nada se borra y se puede cambiar; `null` lo deja otra vez por decidir. */
+  /**
+   * Decide sobre los posibles repetidos. Nada se borra y se puede cambiar; `null` lo deja otra vez por decidir.
+   * Si alguno no puede ser «el mismo» (ver `repartirMismos`), no se guarda ninguno.
+   */
   decidirRepetido(ids: string[], decision: DecisionRepetido | null): Promise<BankTransaction[]> {
     const elegidos = new Set(ids)
-    return this.actualizarTransacciones((all) =>
-      all.map((t) =>
+    return this.actualizarTransacciones((all) => {
+      const [motivo] = decision === 'mismo' ? repartirMismos(all, ids).noCaben.values() : []
+      if (motivo) throw new Error(`No puede ser el mismo. ${motivo} No he guardado nada.`)
+      return all.map((t) =>
         t.repetido && elegidos.has(t.id)
           ? {
               ...t,
@@ -243,7 +248,7 @@ export class Store {
             }
           : t
       )
-    )
+    })
   }
 
   getPerfiles(): Promise<PerfilFiscal[]> {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type {
   BankTransaction,
   ClasificacionFiscal,
@@ -8,7 +8,7 @@ import type {
   TipoFiscal
 } from '../../../core/model/types'
 import { esFecha } from '../../../core/model/fechas'
-import { descartado, porDecidir } from '../../../core/model/repetidos'
+import { descartado, porDecidir, repartirMismos, sinSitio, type Reparto } from '../../../core/model/repetidos'
 import { clasificar } from '../../../core/tax/clasificacion'
 
 const euros = (cents: number, currency: string): string =>
@@ -19,6 +19,51 @@ const TIPOS: Record<TipoFiscal, string> = {
   gasto: 'Gasto deducible',
   inversion: 'Bien de inversión (se amortiza)',
   ajeno: 'No cuenta (traspaso propio, personal, impuestos…)'
+}
+
+interface ConfirmarProps {
+  decision: DecisionRepetido
+  elegidos: number
+  reparto: Reparto
+  busy: boolean
+  onSi: () => void
+  onNo: () => void
+}
+
+/** Decidir muchos de golpe cambia la cifra: antes se dice cuántos y cuáles se quedan fuera. */
+export function ConfirmarRepetidos({
+  decision,
+  elegidos,
+  reparto,
+  busy,
+  onSi,
+  onNo
+}: ConfirmarProps): JSX.Element {
+  const mismo = decision === 'mismo'
+  const n = mismo ? reparto.caben.length : elegidos
+  const fuera = mismo ? reparto.noCaben.size : 0
+  return (
+    <div className="aviso" role="alert">
+      <p>
+        {mismo
+          ? `«Son los mismos»: ${n} no ${n === 1 ? 'contará' : 'contarán'}, porque ya ${n === 1 ? 'estaba' : 'estaban'}.`
+          : `«Son distintos»: ${n} ${n === 1 ? 'contará' : 'contarán'} aparte, además de los que ya estaban.`}{' '}
+        Se puede cambiar después: quita «Solo los que faltan» para verlos.
+      </p>
+      {fuera > 0 && (
+        <p>
+          {fuera} se {fuera === 1 ? 'queda' : 'quedan'} por decidir: no todos pueden ser el mismo. Míralos de
+          uno en uno. {[...new Set(reparto.noCaben.values())].join(' ')}
+        </p>
+      )}
+      <div className="row">
+        <button className="primary" disabled={busy || n === 0} onClick={onSi}>
+          Sí, marcar {n}
+        </button>
+        <button onClick={onNo}>Cancelar</button>
+      </div>
+    </div>
+  )
 }
 
 interface Props {
@@ -62,16 +107,29 @@ export function Movimientos({
   const visibles = soloPendientes ? pendientes : enPeriodo
   const ids = visibles.filter((x) => elegidos.has(x.t.id)).map((x) => x.t.id)
 
-  const repetidosElegidos = visibles.filter((x) => porDecidir(x.t) && elegidos.has(x.t.id)).map((x) => x.t.id)
-  const decidirElegidos = (decision: DecisionRepetido): void => {
-    onDecidir(repetidosElegidos, decision)
-    setElegidos(new Set())
+  const [confirmar, setConfirmar] = useState<DecisionRepetido | null>(null)
+  const noPuede = useMemo(() => sinSitio(transactions), [transactions])
+  const repetidos = visibles.filter((x) => porDecidir(x.t)).map((x) => x.t.id)
+  const repetidosElegidos = repetidos.filter((id) => elegidos.has(id))
+  const reparto = useMemo(
+    () => (confirmar ? repartirMismos(transactions, repetidosElegidos) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transactions, confirmar, repetidosElegidos.join()]
+  )
+  const elegir = (s: Set<string>): void => {
+    setElegidos(s)
+    setConfirmar(null)
+  }
+  const decidirElegidos = (): void => {
+    if (!confirmar || !reparto) return
+    onDecidir(confirmar === 'mismo' ? reparto.caben : repetidosElegidos, confirmar)
+    elegir(new Set())
   }
 
   const alternar = (id: string): void => {
     const s = new Set(elegidos)
     if (!s.delete(id)) s.add(id)
-    setElegidos(s)
+    elegir(s)
   }
 
   const aplicar = (): void => {
@@ -93,7 +151,7 @@ export function Movimientos({
       }
     }
     onClasificar(ids, fiscal)
-    setElegidos(new Set())
+    elegir(new Set())
   }
 
   return (
@@ -170,22 +228,43 @@ export function Movimientos({
           disabled={busy || ids.length === 0}
           onClick={() => {
             onClasificar(ids, null)
-            setElegidos(new Set())
+            elegir(new Set())
           }}
         >
           Quitar clasificación
         </button>
       </div>
-      {repetidosElegidos.length > 0 && (
+      {repetidos.length > 0 && (
         <div className="row">
-          <span>Posibles repetidos elegidos: {repetidosElegidos.length}</span>
-          <button disabled={busy} onClick={() => decidirElegidos('mismo')}>
+          <span>
+            Posibles repetidos elegidos: {repetidosElegidos.length} de {repetidos.length}
+          </span>
+          <button disabled={busy} onClick={() => elegir(new Set(repetidos))}>
+            Elegir todos los posibles repetidos
+          </button>
+          <button
+            disabled={busy || repetidosElegidos.length === 0}
+            onClick={() => setConfirmar('mismo')}
+          >
             Son los mismos
           </button>
-          <button disabled={busy} onClick={() => decidirElegidos('distinto')}>
+          <button
+            disabled={busy || repetidosElegidos.length === 0}
+            onClick={() => setConfirmar('distinto')}
+          >
             Son distintos
           </button>
         </div>
+      )}
+      {confirmar && reparto && repetidosElegidos.length > 0 && (
+        <ConfirmarRepetidos
+          decision={confirmar}
+          elegidos={repetidosElegidos.length}
+          reparto={reparto}
+          busy={busy}
+          onSi={decidirElegidos}
+          onNo={() => setConfirmar(null)}
+        />
       )}
       {error && <p className="error">⚠ {error}</p>}
 
@@ -224,8 +303,14 @@ export function Movimientos({
                           Ya estaba: {t.repetido.de.map((id) => `«${textoDe.get(id) ?? id}»`).join(', ')}
                         </span>
                       )}
+                      {noPuede.has(t.id) && porDecidir(t) && (
+                        <span>
+                          Este no puede ser el mismo. {noPuede.get(t.id)} Si te equivocaste con otro igual,
+                          quita «Solo los que faltan» y márcalo antes como distinto.
+                        </span>
+                      )}
                       {t.repetido.decision !== 'mismo' && (
-                        <button disabled={busy} onClick={() => onDecidir([t.id], 'mismo')}>
+                        <button disabled={busy || noPuede.has(t.id)} onClick={() => onDecidir([t.id], 'mismo')}>
                           Es el mismo
                         </button>
                       )}
