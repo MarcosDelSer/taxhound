@@ -8,7 +8,7 @@ import path from 'path'
 
 const raiz = path.join(__dirname, '..')
 // Estos guiones solo se ejecutan en Ubuntu, dentro de release.yml.
-const enWindows = process.platform === 'win32'
+const fueraDeLinux = process.platform !== 'linux'
 
 interface Archivo { id: number; name: string; size: number; state: string }
 interface Version { id: number; tag_name: string; name: string; draft: boolean; body?: string; assets: Archivo[]; upload_url: string }
@@ -117,7 +117,7 @@ function lanzar(alEmpezar?: (matar: () => void) => void): Promise<{ codigo: numb
 }
 const subida = (ruta: string): boolean => ruta.startsWith('/subir/')
 
-describe.skipIf(enWindows)('preparar el borrador de una versión', () => {
+describe.skipIf(fueraDeLinux)('preparar el borrador de una versión', () => {
   it('sin fallos: un borrador con los cinco archivos y una nota que dice dónde se probó cada uno', async () => {
     expect(await lanzar()).toMatchObject({ codigo: 0 })
     expect(gh.versiones).toHaveLength(1)
@@ -194,7 +194,7 @@ describe.skipIf(enWindows)('preparar el borrador de una versión', () => {
   })
 })
 
-describe.skipIf(enWindows)('solo vale una etiqueta que esté en main', () => {
+describe.skipIf(fueraDeLinux)('solo vale una etiqueta que esté en main', () => {
   const git = (cwd: string, ...a: string[]): string =>
     execFileSync('git', ['-c', 'user.name=Prueba', '-c', 'user.email=prueba@example.invalid', '-c', 'commit.gpgsign=false', ...a], {
       cwd, encoding: 'utf8', stdio: 'pipe'
