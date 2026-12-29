@@ -24,8 +24,8 @@ export interface QuarterSummary {
   expenseBaseCents: number
   vatPaidCents: number // soportado (deducible)
   withholdingCents: number // IRPF retained by clients on issued invoices
-  /** vatCharged - vatPaid; positive = you owe the tax agency. */
-  vatReturnCents: number
+  /** vatCharged - vatPaid; positive = you owe the tax agency. Undefined while anything is pending: no figure. */
+  vatReturnCents?: number
   /** Movimientos sin clasificar: no suman en ninguna columna. */
   pendingCount: number
   /** Suma de los importes de esos movimientos, sin signo. Solo los que están en euros. */
@@ -43,6 +43,8 @@ export interface TaxSummary {
   unreconciledInvoiceIds: string[]
   /** Un resultado por cada trimestre natural que toca el periodo, siempre con el año acumulado. */
   modelo130: Resultado130[]
+  /** Problemas de los datos que impiden dar alguna cifra. */
+  avisos: string[]
   transactionCount: number
   matchedCount: number
 }

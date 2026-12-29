@@ -1,7 +1,8 @@
 import type { BankTransaction, DateRange, Invoice, TransactionCategory } from '../model/types'
 import type { QuarterSummary, TaxRegimeConfig, TaxSummary } from './types'
 import { clasificar } from './clasificacion'
-import { EJERCICIOS_130, calcular130, trimestresDe, type PerfilFiscal } from './modelo130'
+import { esFecha } from '../model/fechas'
+import { EJERCICIOS_130, calcular130, motivoSinFecha, trimestresDe, type PerfilFiscal } from './modelo130'
 import esAutonomo from './config/es-autonomo.json'
 
 export const REGIMES: Record<string, TaxRegimeConfig> = {
@@ -43,8 +44,12 @@ export function computeTaxSummary(
   const today = options.today ?? localToday()
   const invoiceById = new Map(invoices.map((i) => [i.id, i]))
 
+  // Con una fecha imposible no se sabe el trimestre: no puede sumar en ninguno, ni callarse.
+  const sinFecha = transactions.filter(
+    (t) => !esFecha(t.bookingDate) && t.fiscal?.tipo !== 'ajeno'
+  ).length
   const inRange = transactions.filter(
-    (t) => t.bookingDate >= range.from && t.bookingDate <= range.to
+    (t) => esFecha(t.bookingDate) && t.bookingDate >= range.from && t.bookingDate <= range.to
   )
 
   const empty = (quarter: string): QuarterSummary => ({
@@ -54,7 +59,7 @@ export function computeTaxSummary(
     expenseBaseCents: 0,
     vatPaidCents: 0,
     withholdingCents: 0,
-    vatReturnCents: 0,
+    vatReturnCents: undefined,
     pendingCount: 0,
     pendingCents: 0
   })
@@ -99,19 +104,22 @@ export function computeTaxSummary(
     q.vatPaidCents += c.efecto.ivaSoportadoCents
   }
 
+  const ivaNeto = (q: QuarterSummary): number | undefined =>
+    q.pendingCount > 0 || sinFecha > 0 ? undefined : q.vatChargedCents - q.vatPaidCents
+
   const quarterList = [...quarters.values()].sort((a, b) => a.quarter.localeCompare(b.quarter))
   const totals = empty('TOTAL')
   for (const q of quarterList) {
-    q.vatReturnCents = q.vatChargedCents - q.vatPaidCents
+    q.vatReturnCents = ivaNeto(q)
     totals.incomeBaseCents += q.incomeBaseCents
     totals.vatChargedCents += q.vatChargedCents
     totals.expenseBaseCents += q.expenseBaseCents
     totals.vatPaidCents += q.vatPaidCents
     totals.withholdingCents += q.withholdingCents
-    totals.vatReturnCents += q.vatReturnCents
     totals.pendingCount += q.pendingCount
     totals.pendingCents += q.pendingCents
   }
+  totals.vatReturnCents = ivaNeto(totals)
 
   const matchedIds = new Set(inRange.map((t) => t.matchedInvoiceId).filter(Boolean))
   const unreconciledInvoiceIds = invoices
@@ -131,7 +139,8 @@ export function computeTaxSummary(
         options.perfiles?.find((p) => p.ejercicio === t.ejercicio),
         t.ejercicio,
         t.trimestre,
-        today
+        today,
+        options.perfiles?.find((p) => p.ejercicio === t.ejercicio - 1)
       )
     )
 
@@ -146,6 +155,7 @@ export function computeTaxSummary(
       .sort((a, b) => b.totalCents - a.totalCents),
     unreconciledInvoiceIds,
     modelo130,
+    avisos: sinFecha > 0 ? [motivoSinFecha(sinFecha)] : [],
     transactionCount: inRange.length,
     matchedCount
   }

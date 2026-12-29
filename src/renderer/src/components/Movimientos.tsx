@@ -6,6 +6,7 @@ import type {
   Invoice,
   TipoFiscal
 } from '../../../core/model/types'
+import { esFecha } from '../../../core/model/fechas'
 import { clasificar } from '../../../core/tax/clasificacion'
 
 const euros = (cents: number, currency: string): string =>
@@ -43,12 +44,16 @@ export function Movimientos({
 
   const facturas = new Map(invoices.map((i) => [i.id, i]))
   const enPeriodo = transactions
-    .filter((t) => t.bookingDate >= range.from && t.bookingDate <= range.to)
+    // Los de fecha imposible se enseñan siempre: no se sabe a qué periodo pertenecen.
+    .filter(
+      (t) => !esFecha(t.bookingDate) || (t.bookingDate >= range.from && t.bookingDate <= range.to)
+    )
     .map((t) => ({
       t,
+      sinFecha: !esFecha(t.bookingDate) && t.fiscal?.tipo !== 'ajeno',
       c: clasificar(t, t.matchedInvoiceId ? facturas.get(t.matchedInvoiceId) : undefined)
     }))
-  const pendientes = enPeriodo.filter((x) => !x.c.ok)
+  const pendientes = enPeriodo.filter((x) => !x.c.ok || x.sinFecha)
   const visibles = soloPendientes ? pendientes : enPeriodo
   const ids = visibles.filter((x) => elegidos.has(x.t.id)).map((x) => x.t.id)
 
@@ -165,7 +170,7 @@ export function Movimientos({
       <div className="lista">
         <table>
           <tbody>
-            {visibles.map(({ t, c }) => (
+            {visibles.map(({ t, c, sinFecha }) => (
               <tr key={t.id}>
                 <td>
                   <input
@@ -181,7 +186,7 @@ export function Movimientos({
                   {euros(t.amountCents, t.currency)}
                 </td>
                 <td className="hint">
-                  {c.ok ? (t.fiscal ? TIPOS[t.fiscal.tipo] : 'Factura emitida') : c.motivo}
+                  {sinFecha ? 'La fecha no existe' : c.ok ? (t.fiscal ? TIPOS[t.fiscal.tipo] : 'Factura emitida') : c.motivo}
                 </td>
               </tr>
             ))}

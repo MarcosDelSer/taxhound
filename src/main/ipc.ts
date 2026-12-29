@@ -10,18 +10,21 @@ import type {
   SyncResult
 } from '../core/model/types'
 import { getConnector } from '../core/connectors/registry'
+import { borrarSesionesSinProveedor } from '../core/connectors/sesiones'
 import type { ConnectorContext } from '../core/connectors/types'
 import { SantanderConnector } from '../core/connectors/santander'
 import { matchInvoices } from '../core/reconcile/matcher'
-import { computeTaxSummary } from '../core/tax/engine'
+import { computeTaxSummary, localToday } from '../core/tax/engine'
 import { generateReport } from '../core/report/generate'
-import type { PerfilFiscal } from '../core/tax/modelo130'
+import { congelarPresentados, type PerfilFiscal } from '../core/tax/modelo130'
 import { abrirNavegador } from './navegador'
 import { renderPdf } from './pdf'
 
 let _store: Store | null = null
 // Lazy so app.getPath('userData') is only called once the app is ready.
 const getStore = (): Store => (_store ??= new Store(path.join(app.getPath('userData'), 'data')))
+
+const sessionDir = (): string => path.join(app.getPath('userData'), 'sessions')
 
 let browser: Browser | null = null
 
@@ -31,7 +34,7 @@ async function connectorContext(): Promise<ConnectorContext> {
   if (!browser?.isConnected()) browser = await abrirNavegador()
   return {
     browser,
-    sessionDir: path.join(app.getPath('userData'), 'sessions'),
+    sessionDir: sessionDir(),
     downloadDir: path.join(app.getPath('userData'), 'downloads'),
     onStatus: (message) => {
       for (const win of BrowserWindow.getAllWindows()) {
@@ -42,9 +45,19 @@ async function connectorContext(): Promise<ConnectorContext> {
 }
 
 export function registerIpc(): void {
+  // Versiones anteriores no borraban la sesión al quitar un proveedor.
+  getStore()
+    .getProviders()
+    .then((ps) => borrarSesionesSinProveedor(sessionDir(), ps.map((p) => p.id)))
+    .catch((e) => console.error(e))
+
   ipcMain.handle('providers:list', () => getStore().getProviders())
 
   ipcMain.handle('providers:save', async (_e, providers: ProviderConfig[]) => {
+    // Primero comprueba que se puede leer: con el fichero dañado no se borra nada.
+    await getStore().getProviders()
+    // Las sesiones antes que la lista: si no se pueden borrar, el proveedor sigue a la vista y se avisa.
+    await borrarSesionesSinProveedor(sessionDir(), providers.map((p) => p.id))
     await getStore().saveProviders(providers)
     return getStore().getProviders()
   })
@@ -67,8 +80,9 @@ export function registerIpc(): void {
     const result: SyncResult = { providerId, ok: true }
     try {
       if (connector.kind === 'bank') {
-        const txs = await connector.fetchTransactions(ctx, config, range)
-        result.transactions = await getStore().mergeTransactions(txs)
+        const extracto = await connector.fetchTransactions(ctx, config, range)
+        result.transactions = await getStore().mergeTransactions(extracto.transactions)
+        result.avisos = extracto.avisos
       } else {
         const invoices = await connector.fetchInvoices(ctx, config, range)
         result.invoices = await getStore().mergeInvoices(invoices)
@@ -88,8 +102,10 @@ export function registerIpc(): void {
     })
     if (picked.canceled || picked.filePaths.length === 0) return null
     const santander = new SantanderConnector()
-    const txs = await santander.importStatementFile(picked.filePaths[0], range)
-    return getStore().mergeTransactions(txs)
+    const { transactions, avisos } = await santander.leerExtracto(picked.filePaths[0], range)
+    const antes = (await getStore().getTransactions()).length
+    const despues = (await getStore().mergeTransactions(transactions)).length
+    return { leidos: transactions.length, nuevos: despues - antes, avisos }
   })
 
   ipcMain.handle('data:get', async () => ({
@@ -98,13 +114,14 @@ export function registerIpc(): void {
   }))
 
   ipcMain.handle('data:reconcile', async () => {
-    const [transactions, invoices] = await Promise.all([
-      getStore().getTransactions(),
-      getStore().getInvoices()
-    ])
-    const { transactions: matched, matchedInvoiceIds } = matchInvoices(transactions, invoices)
-    await getStore().saveTransactions(matched)
-    return { matched: matchedInvoiceIds.size, transactions: matched }
+    const invoices = await getStore().getInvoices()
+    let matched = 0
+    const transactions = await getStore().actualizarTransacciones((all) => {
+      const r = matchInvoices(all, invoices)
+      matched = r.matchedInvoiceIds.size
+      return r.transactions
+    })
+    return { matched, transactions }
   })
 
   ipcMain.handle(
@@ -114,7 +131,22 @@ export function registerIpc(): void {
 
   ipcMain.handle('perfiles:list', () => getStore().getPerfiles())
 
-  ipcMain.handle('perfiles:save', (_e, perfil: PerfilFiscal) => getStore().guardarPerfil(perfil))
+  ipcMain.handle('perfiles:save', async (_e, perfil: PerfilFiscal) => {
+    // «Lo mismo que sale aquí» se guarda con sus casillas: después ya no cambia.
+    const congelado = congelarPresentados(
+      await getStore().getTransactions(),
+      await getStore().getInvoices(),
+      perfil,
+      localToday(),
+      (await getStore().getPerfiles()).find((p) => p.ejercicio === perfil.ejercicio - 1)
+    )
+    if (congelado.errores.length > 0) {
+      throw new Error(
+        `${congelado.errores.join(' ')} No he guardado nada: corrígelo o elige «Otros importes».`
+      )
+    }
+    return getStore().guardarPerfil(congelado.perfil)
+  })
 
   ipcMain.handle('report:summary', async (_e, range: DateRange) => {
     const [transactions, invoices] = await Promise.all([

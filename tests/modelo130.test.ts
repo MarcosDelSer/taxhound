@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   calcular130,
+  congelarPresentados,
   minoracion,
   trimestresDe,
   type Casillas130,
@@ -48,8 +49,11 @@ const perfil = (ejercicio: number, over: Partial<PerfilFiscal> = {}): PerfilFisc
 })
 
 const HOY = '2028-06-01'
+/** Como al pulsar Guardar: «igual» se cambia por las casillas de ese momento. */
+const alGuardar = (txs: BankTransaction[], p: PerfilFiscal, hoy: string): PerfilFiscal =>
+  congelarPresentados(txs, [], p, hoy).perfil
 const calcular = (txs: BankTransaction[], p: PerfilFiscal, q: Trimestre, hoy = HOY) =>
-  calcular130(txs, [], p, p.ejercicio, q, hoy)
+  calcular130(txs, [], alGuardar(txs, p, hoy), p.ejercicio, q, hoy)
 
 /** Casillas en euros, para leer el caso como en el papel. */
 function casillas(txs: BankTransaction[], p: PerfilFiscal, q: Trimestre): Record<keyof Casillas130, number> {

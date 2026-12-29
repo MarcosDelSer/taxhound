@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
 import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
-import { inRange, invoiceLabel, type ReportData } from './format'
+import { SIN_CIFRA, inRange, invoiceLabel, type ReportData } from './format'
 
 const money = '#,##0.00 "€"'
 
@@ -30,7 +30,7 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
       eb: q.expenseBaseCents / 100,
       vp: q.vatPaidCents / 100,
       wh: q.withholdingCents / 100,
-      vr: q.vatReturnCents / 100,
+      vr: q.vatReturnCents === undefined ? SIN_CIFRA : q.vatReturnCents / 100,
       pn: q.pendingCount,
       pc: q.pendingCents / 100
     })
@@ -39,6 +39,7 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
   resumen.lastRow!.font = { bold: true }
   resumen.addRow([])
   resumen.addRow([AVISO])
+  for (const a of summary.avisos) resumen.addRow([a])
 
   const irpf = wb.addWorksheet('IRPF modelo 130')
   irpf.columns = [
@@ -52,7 +53,7 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
     if (r.casillas) {
       for (const f of FILAS_130) irpf.addRow({ c: f.texto, v: r.casillas[f.clave] / 100 })
     }
-    for (const m of r.motivos) irpf.addRow({ c: m })
+    for (const m of [...r.motivos, ...(r.avisos ?? [])]) irpf.addRow({ c: m })
     for (const n of r.normas ?? []) irpf.addRow({ c: `${n.texto} ${n.url}` })
   }
   irpf.addRow([])

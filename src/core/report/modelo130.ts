@@ -25,6 +25,7 @@ export const titulo130 = (r: Resultado130): string => `${r.trimestre}T ${r.ejerc
 
 export function lectura130(r: Resultado130): string {
   if (!r.casillas) return 'No se puede calcular'
+  if (r.presentadoEl) return `Presentado (guardado el ${r.presentadoEl})`
   if (r.casillas.c19 > 0) return 'Saldría a ingresar'
   if (r.casillas.c19 === 0) return 'Saldría cero'
   return r.trimestre === 4

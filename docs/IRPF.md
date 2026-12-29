@@ -57,8 +57,19 @@ Enseña el motivo, no un cero, si:
 - queda algún movimiento por revisar;
 - no se sabe qué se presentó en los trimestres anteriores;
 - falta un dato fiscal: modalidad, rendimiento del año anterior o, en 2027, cifra de negocios;
-- hay un bien de inversión sin su amortización;
+- hay un bien de inversión sin su amortización, también si es de otro año;
+- pusiste amortización en un trimestre anterior y falta en este, o es menor;
+- hay un movimiento con una fecha que no existe;
 - el trimestre no ha terminado, o no hay reglas comprobadas de ese año.
+
+## Lo que ya has presentado
+
+Al elegir «Lo mismo que sale hoy aquí» y guardar, se guardan todas las casillas de ese momento. Los
+trimestres siguientes restan esas, aunque después añadas o cambies movimientos. Si con los datos nuevos
+saldría otra cosa, lo avisa: puede que tengas que corregir la declaración presentada.
+
+Las versiones de prueba anteriores no guardaban las casillas. Al actualizar, TaxHound te pide que
+vuelvas a indicar qué presentaste. Antes de cambiar nada deja una copia de tus datos en `copias/`.
 
 ## Qué no calcula
 
@@ -72,7 +83,8 @@ Enseña el motivo, no un cero, si:
 - Deducción por vivienda (casilla 16), rendimientos irregulares y complementarias (casilla 18).
 - La opción del tipo medio de gravamen de 2027.
 - La amortización: la escribes tú.
-- **El modelo 303.** El «IVA neto» es solo la resta de lo que has clasificado.
+- **El modelo 303.** El «IVA neto» es solo la resta de lo que has clasificado, y no
+  sale mientras quede algo por revisar.
 
 ## Dos ejemplos inventados
 

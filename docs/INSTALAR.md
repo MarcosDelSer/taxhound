@@ -10,7 +10,7 @@ No hace falta instalar Node ni nada más para usar el programa ya construido.
 | Sistema | Archivo | Pasos |
 |---|---|---|
 | Windows 10 u 11 | `TaxHound-…-win-x64.exe` | Doble clic. Se instala solo para tu usuario |
-| Mac con chip Apple | `TaxHound-…-mac-arm64.dmg` | Ábrelo y arrastra TaxHound a Aplicaciones |
+| Mac con chip Apple (macOS 13 o posterior) | `TaxHound-…-mac-arm64.dmg` | Ábrelo y arrastra TaxHound a Aplicaciones |
 | Mac con Intel | `TaxHound-…-mac-x64.dmg` | Igual |
 | Debian o Ubuntu | `TaxHound-…-linux-amd64.deb` | `sudo apt install ./TaxHound-….deb` |
 | Otro Linux | `TaxHound-…-linux-x86_64.AppImage` | Dale permiso de ejecución y ábrelo |
@@ -31,7 +31,12 @@ importar a mano el fichero Norma 43 de tu banco. El cálculo y los informes no l
 ## Comprobar que funciona
 
 Con `--autoprueba`, el programa abre la ventana, calcula un caso inventado, crea un PDF, un Excel y un
-CSV en una carpeta temporal y se cierra. No toca tus datos. Debe salir `"ok":true`:
+CSV en una carpeta temporal y se cierra. No toca tus datos.
+
+También abre y cierra Chrome o Edge, si los tienes, para ver que los encuentra. Ese navegador puede
+conectarse por su cuenta con Google o Microsoft. TaxHound no envía nada.
+
+Debe salir `"ok":true`:
 
 ```bash
 taxhound --autoprueba

@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { DatosTrimestre, PerfilFiscal, Resultado130, Trimestre } from '../../../core/tax/modelo130'
+import type {
+  DatosTrimestre,
+  PerfilFiscal,
+  Presentado,
+  Resultado130,
+  Trimestre
+} from '../../../core/tax/modelo130'
 import { EJERCICIOS_130 } from '../../../core/tax/modelo130'
 import { aCentimos, aTexto } from '../../../core/tax/importes'
 import { AVISO, FILAS_130, lectura130, titulo130 } from '../../../core/report/modelo130'
@@ -10,10 +16,12 @@ const euros = (cents: number): string =>
 interface FormTrimestre {
   completo: boolean
   amortizacion: string
-  presentado: '' | 'igual' | 'sin-actividad' | 'otros'
+  presentado: '' | 'igual' | 'congelado' | 'sin-actividad' | 'otros'
   c07: string
   c15: string
   c19: string
+  /** Lo que ya se guardó como presentado. Se conserva tal cual. */
+  guardado?: Presentado
 }
 interface Form {
   modalidad: '' | NonNullable<PerfilFiscal['modalidad']>
@@ -29,11 +37,20 @@ const TRIMESTRES: Trimestre[] = [1, 2, 3, 4]
 function aForm(p?: PerfilFiscal): Form {
   const trimestre = (q: Trimestre): FormTrimestre => {
     const d = p?.trimestres?.[q]
-    const otros = typeof d?.presentado === 'object' ? d.presentado : undefined
+    const guardado = typeof d?.presentado === 'object' ? d.presentado : undefined
+    const congelado = guardado?.congelado ? guardado : undefined
+    const otros = congelado ? undefined : guardado
     return {
       completo: d?.completo ?? false,
       amortizacion: aTexto(d?.amortizacionAcumuladaCents),
-      presentado: otros ? 'otros' : ((d?.presentado as 'igual' | 'sin-actividad') ?? ''),
+      presentado: congelado
+        ? 'congelado'
+        : otros
+          ? 'otros'
+          : d?.presentado === 'sin-actividad'
+            ? 'sin-actividad'
+            : '',
+      guardado: congelado,
       c07: aTexto(otros?.casilla07Cents),
       c15: aTexto(otros?.casilla15Cents),
       c19: aTexto(otros?.casilla19Cents)
@@ -71,7 +88,9 @@ function aPerfil(ejercicio: number, f: Form): PerfilFiscal {
               casilla15Cents: importe(t.c15, `casilla 15 del ${q}T`),
               casilla19Cents: importe(t.c19, `casilla 19 del ${q}T`)
             }
-          : t.presentado || undefined
+          : t.presentado === 'congelado'
+            ? t.guardado
+            : t.presentado || undefined
     }
   }
   return {
@@ -235,7 +254,6 @@ export function Irpf({
                   €
                 </td>
                 <td>
-                  {q < 4 && (
                     <>
                       <select
                         aria-label={`Presentado ${q}T`}
@@ -245,9 +263,15 @@ export function Irpf({
                         }
                       >
                         <option value="">Sin indicar</option>
-                        <option value="igual">Lo mismo que sale aquí</option>
+                        {f.t[q].guardado?.congelado && (
+                          <option value="congelado">
+                            Guardado el {f.t[q].guardado!.congelado!.fecha}:{' '}
+                            {euros(f.t[q].guardado!.casilla19Cents)}
+                          </option>
+                        )}
+                        <option value="igual">Lo mismo que sale hoy aquí</option>
                         <option value="otros">Otros importes</option>
-                        <option value="sin-actividad">Aún no tenía actividad</option>
+                        {q < 4 && <option value="sin-actividad">Aún no tenía actividad</option>}
                       </select>
                       {f.t[q].presentado === 'otros' &&
                         (['c07', 'c15', 'c19'] as const).map((k) => (
@@ -262,12 +286,15 @@ export function Irpf({
                           </label>
                         ))}
                     </>
-                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        <p className="hint">
+          «Lo mismo que sale hoy aquí» guarda esas casillas al pulsar Guardar. Después no cambian, aunque
+          añadas movimientos.
+        </p>
         <button className="primary" disabled={busy} onClick={guardar}>
           Guardar
         </button>
@@ -280,6 +307,11 @@ export function Irpf({
             {titulo130(r)}: {lectura130(r)}
             {r.casillas && ` · ${euros(r.casillas.c19)}`}
           </h3>
+          {r.avisos?.map((a) => (
+            <p className="error" key={a}>
+              ⚠ {a}
+            </p>
+          ))}
           {r.casillas ? (
             <details>
               <summary>Ver las casillas</summary>

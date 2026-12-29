@@ -1,10 +1,21 @@
 import { promises as fs } from 'fs'
 import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
-import { euros, inRange, invoiceLabel, type ReportData } from './format'
+import { euros, inRange, invoiceLabel, ivaNeto, type ReportData } from './format'
+
+/** Un importe negativo empieza por «-», pero no es una fórmula. */
+const IMPORTE = /^-?[\d.]+(,\d+)?\s?(€|[A-Z]{2,3}\$?)?$/
+
+/**
+ * El concepto de un movimiento lo escribe quien envía el dinero. Si empieza como una fórmula, la hoja de
+ * cálculo la ejecutaría: con un apóstrofo delante se queda en texto.
+ */
+function sinFormula(s: string): string {
+  return /^\s*[=+\-@\t\r＝＋－＠]/.test(s) && !IMPORTE.test(s) ? `'${s}` : s
+}
 
 function esc(v: string | number): string {
-  const s = String(v)
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  const s = typeof v === 'number' ? String(v) : sinFormula(v)
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 /**
@@ -17,6 +28,7 @@ export function buildCsv(data: ReportData): string {
 
   rows.push(['TaxHound — resumen fiscal', `${summary.range.from} a ${summary.range.to}`])
   rows.push([AVISO])
+  for (const a of summary.avisos) rows.push([a])
   rows.push([])
   rows.push([
     'Trimestre',
@@ -37,7 +49,7 @@ export function buildCsv(data: ReportData): string {
       euros(q.expenseBaseCents),
       euros(q.vatPaidCents),
       euros(q.withholdingCents),
-      euros(q.vatReturnCents),
+      ivaNeto(q.vatReturnCents),
       q.pendingCount,
       euros(q.pendingCents)
     ])
@@ -47,7 +59,7 @@ export function buildCsv(data: ReportData): string {
   for (const r of summary.modelo130) {
     rows.push([titulo130(r), lectura130(r)])
     if (r.casillas) for (const f of FILAS_130) rows.push(['', f.texto, euros(r.casillas[f.clave])])
-    for (const m of r.motivos) rows.push(['', m])
+    for (const m of [...r.motivos, ...(r.avisos ?? [])]) rows.push(['', m])
     for (const n of r.normas ?? []) rows.push(['', n.texto, n.url])
   }
   rows.push([])

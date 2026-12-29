@@ -32,6 +32,13 @@ function createWindow(): BrowserWindow {
 
 async function start(): Promise<void> {
   if (esAutoprueba()) await prepararAutoprueba()
+  // Dos programas abiertos escribirían a la vez en los mismos ficheros.
+  else if (!app.requestSingleInstanceLock()) return app.quit()
+  app.on('second-instance', () => {
+    const [win] = BrowserWindow.getAllWindows()
+    if (win?.isMinimized()) win.restore()
+    win?.focus()
+  })
   await app.whenReady()
   // El corrector de Chromium descarga diccionarios de internet. Aquí no hace falta: nada sale del equipo.
   session.defaultSession.setSpellCheckerLanguages([])

@@ -58,3 +58,5 @@ publish:
   provider: github
   owner: MarcosDelSer
   repo: taxhound
+  # Una etiqueta «v…» solo prepara un borrador: publicarlo es siempre un paso a mano.
+  releaseType: draft

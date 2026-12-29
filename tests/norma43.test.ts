@@ -58,9 +58,14 @@ describe('parseNorma43', () => {
   })
 
   it('keeps two identical movements on the same day as two movements', () => {
-    const lines = readFileSync(path.join(__dirname, 'fixtures/sample.n43'), 'latin1').split('\n')
+    const lines = fixture.split('\n')
     const at = lines.findIndex((l) => l.startsWith('22'))
-    const twice = [...lines.slice(0, at + 1), lines[at], ...lines.slice(at + 1)].join('\n')
+    // Con su cierre al día: 3 cargos, 146,00 €, saldo final 124.520,78 €, 9 registros.
+    const twice = [...lines.slice(0, at + 1), lines[at], ...lines.slice(at + 1)]
+      .join('\n')
+      .replace('0000200000000008550', '0000300000000014600')
+      .replace('00000012458128', '00000012452078')
+      .replace('000008', '000009')
     const ids = parseNorma43(twice)[0].transactions.map((t) => t.id)
     expect(new Set(ids).size).toBe(ids.length)
     // The first one keeps its old id, so data already saved is not duplicated.

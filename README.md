@@ -49,7 +49,8 @@ stores them.
   instead of giving a number**.
 - It does not decide whether you must file. It does not cover accrual accounting, *módulos*, farming,
   Ceuta, Melilla, La Palma, the Basque Country, Navarre or the housing deduction.
-- The IVA figure is a plain subtraction, **not** Modelo 303.
+- What you filed is stored with all its boxes and never recalculated. If your data change later, it warns you.
+- The IVA figure is a plain subtraction, **not** Modelo 303. There is no figure while a movement is unclassified.
 
 Every rule, its year, its official source (BOE, AEAT) and worked examples: [docs/IRPF.md](docs/IRPF.md)
 (in Spanish).
@@ -111,8 +112,14 @@ its official source). A new year is not computed until its rules are added there
 - **Credentials**: never seen, stored, or transmitted by TaxHound. You type them into the
   provider's real website in a visible browser window.
 - **Sessions**: Playwright `storageState` (cookies) saved locally under the app's user-data
-  directory; delete them any time by removing the provider.
+  directory. Removing a provider deletes its session file from disk.
 - **Data**: invoices, movements and reports live only on your disk. There is no server.
+- **Damaged data**: if a data file cannot be read, TaxHound says so, gives no figure and never writes
+  over it. The state before the last change is kept next to it (`*.json.anterior`), and updating to a new
+  data version first copies everything to `copias/`.
+- **Bank files**: a Norma 43 statement that is cut short, does not add up, or has an unknown currency or
+  an impossible date is rejected as a whole, with the reason.
+- **CSV**: text that a spreadsheet would run as a formula is written with a leading apostrophe.
 - **2FA/SCA**: required by your bank and fully supported — syncing is semi-attended (you
   approve the push on your phone).
 

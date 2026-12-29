@@ -106,5 +106,7 @@ export interface SyncResult {
   ok: boolean
   invoices?: Invoice[]
   transactions?: BankTransaction[]
+  /** Lo que la persona debe saber aunque haya ido bien. */
+  avisos?: string[]
   error?: string
 }

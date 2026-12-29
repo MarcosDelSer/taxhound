@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeTaxSummary } from '../src/core/tax/engine'
+import { congelarPresentados } from '../src/core/tax/modelo130'
 import type { BankTransaction, Invoice } from '../src/core/model/types'
 
 const range = { from: '2026-01-01', to: '2026-06-30' }
@@ -70,24 +71,30 @@ describe('computeTaxSummary (es-autonomo)', () => {
 
   it('groups by calendar quarter; Modelo 130 looks at the whole year, not just the range', () => {
     const ingreso = { tipo: 'ingreso', ivaPct: 21 } as const
+    const txs = [
+      tx({ amountCents: 121_000, bookingDate: '2026-01-20', fiscal: ingreso }),
+      tx({ amountCents: 60_500, bookingDate: '2026-04-05', fiscal: ingreso })
+    ]
     const summary = computeTaxSummary(
-      [
-        tx({ amountCents: 121_000, bookingDate: '2026-01-20', fiscal: ingreso }),
-        tx({ amountCents: 60_500, bookingDate: '2026-04-05', fiscal: ingreso })
-      ],
+      txs,
       [],
       { from: '2026-04-01', to: '2026-06-30' },
       {
         today: '2026-07-10',
         perfiles: [
-          {
-            ejercicio: 2026,
-            modalidad: 'simplificada',
-            cobrosYPagos: true,
-            casoGeneral: true,
-            rendimientoAnteriorCents: 2_000_000,
-            trimestres: { 1: { completo: true, presentado: 'igual' }, 2: { completo: true } }
-          }
+          congelarPresentados(
+            txs,
+            [],
+            {
+              ejercicio: 2026,
+              modalidad: 'simplificada',
+              cobrosYPagos: true,
+              casoGeneral: true,
+              rendimientoAnteriorCents: 2_000_000,
+              trimestres: { 1: { completo: true, presentado: 'igual' }, 2: { completo: true } }
+            },
+            '2026-07-10'
+          ).perfil
         ]
       }
     )

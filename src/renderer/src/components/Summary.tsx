@@ -1,14 +1,22 @@
 import type { TaxSummary } from '../../../core/tax/types'
+import { ivaNeto } from '../../../core/report/format'
 
 function euros(cents: number): string {
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }
 
 export function Summary({ summary }: { summary: TaxSummary | null }): JSX.Element {
-  if (!summary || summary.transactionCount === 0) {
+  if (!summary) return <></>
+  const avisos = summary.avisos.map((a) => (
+    <p className="error" key={a}>
+      ⚠ {a}
+    </p>
+  ))
+  if (summary.transactionCount === 0) {
     return (
       <div className="panel">
         <h2>Tax summary</h2>
+        {avisos}
         <p className="hint">
           No movements in the selected period yet — sync your bank or import a Norma 43 file.
         </p>
@@ -26,6 +34,7 @@ export function Summary({ summary }: { summary: TaxSummary | null }): JSX.Elemen
             ` · ${summary.unreconciledInvoiceIds.length} invoices unreconciled`}
         </span>
       </div>
+      {avisos}
       <table>
         <thead>
           <tr>
@@ -48,7 +57,7 @@ export function Summary({ summary }: { summary: TaxSummary | null }): JSX.Elemen
               <td className="num neg">{euros(q.expenseBaseCents)}</td>
               <td className="num">{euros(q.vatPaidCents)}</td>
               <td className="num">{euros(q.withholdingCents)}</td>
-              <td className="num">{euros(q.vatReturnCents)}</td>
+              <td className="num">{ivaNeto(q.vatReturnCents)}</td>
               <td className="num">
                 {q.pendingCount > 0 ? `${q.pendingCount} · ${euros(q.pendingCents)}` : '0'}
               </td>
@@ -57,7 +66,7 @@ export function Summary({ summary }: { summary: TaxSummary | null }): JSX.Elemen
         </tbody>
       </table>
       <p className="hint">
-        Solo suman los movimientos clasificados. El IVA neto no es el modelo 303: no mira devengo,
+        Solo suman los movimientos clasificados. Mientras quede alguno por revisar no hay IVA neto. El IVA neto no es el modelo 303: no mira devengo,
         prorrata ni operaciones exteriores.
       </p>
       {summary.expensesByCategory.length > 0 && (

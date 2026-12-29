@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs'
 import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
-import { euros, inRange, invoiceLabel, type ReportData } from './format'
+import { euros, inRange, invoiceLabel, ivaNeto, type ReportData } from './format'
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -17,7 +17,7 @@ export function buildReportHtml(data: ReportData): string {
         <td class="num">${euros(q.expenseBaseCents)}</td>
         <td class="num">${euros(q.vatPaidCents)}</td>
         <td class="num">${euros(q.withholdingCents)}</td>
-        <td class="num">${euros(q.vatReturnCents)}</td>
+        <td class="num">${ivaNeto(q.vatReturnCents)}</td>
         <td class="num">${q.pendingCount} · ${euros(q.pendingCents)}</td>
       </tr>`
     )
@@ -30,11 +30,12 @@ export function buildReportHtml(data: ReportData): string {
             (f) => `<tr class="${f.clave === 'c19' ? 'total' : ''}"><td>${escapeHtml(f.texto)}</td>
               <td class="num">${euros(r.casillas![f.clave])}</td></tr>`
           ).join('')}</tbody></table>`
-        : `<ul>${r.motivos.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`
+        : ''
+      const notas = [...r.motivos, ...(r.avisos ?? [])].map((m) => `<li>${escapeHtml(m)}</li>`).join('')
       const normas = (r.normas ?? [])
         .map((n) => `<a href="${escapeHtml(n.url)}">${escapeHtml(n.texto)}</a>`)
         .join(' · ')
-      return `<h3>${titulo130(r)}: ${escapeHtml(lectura130(r))}</h3>${filas}<p>${normas}</p>`
+      return `<h3>${titulo130(r)}: ${escapeHtml(lectura130(r))}</h3>${filas}${notas && `<ul>${notas}</ul>`}<p>${normas}</p>`
     })
     .join('')
 
@@ -77,6 +78,7 @@ export function buildReportHtml(data: ReportData): string {
     generado ${data.generatedAt.slice(0, 16).replace('T', ' ')}</div>
 
   <p class="disclaimer">${AVISO}</p>
+  ${summary.avisos.map((a) => `<p class="disclaimer">${escapeHtml(a)}</p>`).join('')}
 
   <h2>Resumen por trimestre</h2>
   <table><thead><tr>
