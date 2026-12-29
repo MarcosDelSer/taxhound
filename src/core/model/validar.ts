@@ -14,6 +14,12 @@ const TIPOS = ['ingreso', 'gasto', 'inversion', 'ajeno']
 
 const esFiscal = (x: unknown): boolean => esObjeto(x) && TIPOS.includes(x.tipo as string)
 
+const esRepetido = (x: unknown): boolean =>
+  esObjeto(x) &&
+  Array.isArray(x.de) &&
+  x.de.every(id) &&
+  opcional(x.decision, (d) => d === 'mismo' || d === 'distinto')
+
 // Las fechas solo se miran como texto: una versión anterior pudo guardar una imposible.
 // Eso no es un fichero dañado; el cálculo la detecta y lo dice.
 const esMovimiento = (x: unknown): boolean =>
@@ -23,7 +29,8 @@ const esMovimiento = (x: unknown): boolean =>
   centimos(x.amountCents) &&
   id(x.currency) &&
   texto(x.description) &&
-  opcional(x.fiscal, esFiscal)
+  opcional(x.fiscal, esFiscal) &&
+  opcional(x.repetido, esRepetido)
 
 const esFactura = (x: unknown): boolean =>
   esObjeto(x) &&

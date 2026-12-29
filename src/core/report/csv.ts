@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs'
 import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
-import { euros, inRange, invoiceLabel, ivaNeto, type ReportData } from './format'
+import { etiquetaFiscal, euros, inRange, invoiceLabel, ivaNeto, type ReportData } from './format'
 
 /** Un importe negativo empieza por «-», pero no es una fórmula. */
 const IMPORTE = /^-?[\d.]+(,\d+)?\s?(€|[A-Z]{2,3}\$?)?$/
@@ -74,7 +74,7 @@ export function buildCsv(data: ReportData): string {
       t.description,
       euros(t.amountCents, t.currency),
       t.category ?? '',
-      t.fiscal?.tipo ?? '',
+      etiquetaFiscal(t),
       invoiceLabel(data, t.matchedInvoiceId)
     ])
   }

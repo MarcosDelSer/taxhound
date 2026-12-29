@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
 import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
-import { SIN_CIFRA, inRange, invoiceLabel, type ReportData } from './format'
+import { SIN_CIFRA, etiquetaFiscal, inRange, invoiceLabel, type ReportData } from './format'
 
 const money = '#,##0.00 "€"'
 
@@ -76,7 +76,7 @@ export async function writeXlsx(data: ReportData, outPath: string): Promise<void
       desc: t.description,
       a: t.amountCents / 100,
       c: t.category ?? '',
-      f: t.fiscal?.tipo ?? '',
+      f: etiquetaFiscal(t),
       m: invoiceLabel(data, t.matchedInvoiceId)
     })
   }

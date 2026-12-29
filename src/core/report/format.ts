@@ -1,5 +1,6 @@
 import type { BankTransaction, Invoice } from '../model/types'
 import type { TaxSummary } from '../tax/types'
+import { descartado, porDecidir } from '../model/repetidos'
 
 export interface ReportData {
   summary: TaxSummary
@@ -21,6 +22,10 @@ export function inRange(data: ReportData): BankTransaction[] {
   const { from, to } = data.summary.range
   return data.transactions.filter((t) => t.bookingDate >= from && t.bookingDate <= to)
 }
+
+/** Lo que se ha dicho del movimiento, para la lista de los informes. */
+export const etiquetaFiscal = (t: BankTransaction): string =>
+  descartado(t) ? 'repetido, no cuenta' : porDecidir(t) ? 'posible repetido' : (t.fiscal?.tipo ?? '')
 
 export function invoiceLabel(data: ReportData, id?: string): string {
   if (!id) return ''

@@ -3,10 +3,12 @@ import type {
   BankTransaction,
   ClasificacionFiscal,
   DateRange,
+  DecisionRepetido,
   Invoice,
   TipoFiscal
 } from '../../../core/model/types'
 import { esFecha } from '../../../core/model/fechas'
+import { descartado, porDecidir } from '../../../core/model/repetidos'
 import { clasificar } from '../../../core/tax/clasificacion'
 
 const euros = (cents: number, currency: string): string =>
@@ -25,6 +27,7 @@ interface Props {
   range: DateRange
   busy: boolean
   onClasificar: (ids: string[], fiscal: ClasificacionFiscal | null) => void
+  onDecidir: (id: string, decision: DecisionRepetido) => void
 }
 
 export function Movimientos({
@@ -32,7 +35,8 @@ export function Movimientos({
   invoices,
   range,
   busy,
-  onClasificar
+  onClasificar,
+  onDecidir
 }: Props): JSX.Element {
   const [soloPendientes, setSoloPendientes] = useState(true)
   const [elegidos, setElegidos] = useState<Set<string>>(new Set())
@@ -43,6 +47,7 @@ export function Movimientos({
   const [error, setError] = useState('')
 
   const facturas = new Map(invoices.map((i) => [i.id, i]))
+  const textoDe = new Map(transactions.map((t) => [t.id, t.description]))
   const enPeriodo = transactions
     // Los de fecha imposible se enseñan siempre: no se sabe a qué periodo pertenecen.
     .filter(
@@ -50,7 +55,7 @@ export function Movimientos({
     )
     .map((t) => ({
       t,
-      sinFecha: !esFecha(t.bookingDate) && t.fiscal?.tipo !== 'ajeno',
+      sinFecha: !esFecha(t.bookingDate) && !descartado(t) && t.fiscal?.tipo !== 'ajeno',
       c: clasificar(t, t.matchedInvoiceId ? facturas.get(t.matchedInvoiceId) : undefined)
     }))
   const pendientes = enPeriodo.filter((x) => !x.c.ok || x.sinFecha)
@@ -186,7 +191,34 @@ export function Movimientos({
                   {euros(t.amountCents, t.currency)}
                 </td>
                 <td className="hint">
-                  {sinFecha ? 'La fecha no existe' : c.ok ? (t.fiscal ? TIPOS[t.fiscal.tipo] : 'Factura emitida') : c.motivo}
+                  {sinFecha
+                    ? 'La fecha no existe'
+                    : descartado(t)
+                      ? 'Repetido: no cuenta'
+                      : c.ok
+                        ? t.fiscal
+                          ? TIPOS[t.fiscal.tipo]
+                          : 'Factura emitida'
+                        : c.motivo}
+                  {t.repetido && (
+                    <div className="row">
+                      {porDecidir(t) && (
+                        <span>
+                          Ya estaba: {t.repetido.de.map((id) => `«${textoDe.get(id) ?? id}»`).join(', ')}
+                        </span>
+                      )}
+                      {t.repetido.decision !== 'mismo' && (
+                        <button disabled={busy} onClick={() => onDecidir(t.id, 'mismo')}>
+                          Es el mismo
+                        </button>
+                      )}
+                      {t.repetido.decision !== 'distinto' && (
+                        <button disabled={busy} onClick={() => onDecidir(t.id, 'distinto')}>
+                          Son dos distintos
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}

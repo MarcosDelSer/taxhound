@@ -42,6 +42,17 @@ export interface BankTransaction {
   category?: TransactionCategory
   /** Lo que la persona dice que es este movimiento a efectos fiscales. Sin esto (ni factura emitida casada) no suma. */
   fiscal?: ClasificacionFiscal
+  /** Coincide con otro ya guardado de otro extracto. Mientras la persona no decida, no hay cifra. */
+  repetido?: PosibleRepetido
+}
+
+export type DecisionRepetido = 'mismo' | 'distinto'
+
+export interface PosibleRepetido {
+  /** Movimientos que ya estaban, con la misma cuenta, divisa, fecha e importe. */
+  de: string[]
+  /** `mismo`: es el mismo, y no cuenta (pero no se borra). `distinto`: son dos. Sin valor: por decidir. */
+  decision?: DecisionRepetido
 }
 
 /**

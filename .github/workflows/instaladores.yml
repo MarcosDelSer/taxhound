@@ -51,14 +51,18 @@ jobs:
           retention-days: 14
 
   probar:
+    name: probar ${{ matrix.archivo }}
     needs: construir
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, sistema: linux }
-          - { os: macos-latest, sistema: mac }
-          - { os: windows-latest, sistema: win }
+          - { os: ubuntu-latest, sistema: linux, archivo: linux-amd64.deb }
+          - { os: ubuntu-24.04, sistema: linux, archivo: linux-x86_64.AppImage }
+          - { os: macos-latest, sistema: mac, archivo: mac-arm64.dmg }
+          # La última máquina con Intel de GitHub se retira en otoño de 2027.
+          - { os: macos-15-intel, sistema: mac, archivo: mac-x64.dmg }
+          - { os: windows-latest, sistema: win, archivo: win-x64.exe }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -66,17 +70,31 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: instalador-${{ matrix.sistema }}
-      - name: Linux
-        if: matrix.sistema == 'linux'
+      - name: Linux, .deb
+        if: matrix.archivo == 'linux-amd64.deb'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb ./TaxHound-*.deb
+          sudo apt-get install -y -qq xvfb ./TaxHound-*-linux-amd64.deb
           xvfb-run -a taxhound --autoprueba=resultado.json
+          grep '"ok":true' resultado.json
+      # Ubuntu 23.10 y posteriores impiden a un AppImage aislar sus procesos (docs/INSTALAR.md).
+      # Se permite aquí para probarlo como en otro Linux; la nota de la versión lo dice.
+      - name: Linux, AppImage
+        if: matrix.archivo == 'linux-x86_64.AppImage'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libfuse2t64
+          chmod +x TaxHound-*-linux-x86_64.AppImage
+          xvfb-run -a ./TaxHound-*-linux-x86_64.AppImage --autoprueba="$PWD/resultado.json"
           grep '"ok":true' resultado.json
       - name: Mac
         if: matrix.sistema == 'mac'
+        env:
+          ARCHIVO: ${{ matrix.archivo }}
         run: |
-          hdiutil attach -nobrowse -mountpoint /tmp/taxhound TaxHound-*-mac-arm64.dmg
+          uname -m
+          hdiutil attach -nobrowse -mountpoint /tmp/taxhound TaxHound-*-"$ARCHIVO"
           cp -R /tmp/taxhound/TaxHound.app "$HOME/TaxHound.app"
           codesign --verify --deep --strict "$HOME/TaxHound.app"
           "$HOME/TaxHound.app/Contents/MacOS/TaxHound" --autoprueba=resultado.json

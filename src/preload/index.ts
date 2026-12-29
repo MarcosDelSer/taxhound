@@ -10,6 +10,8 @@ const api = {
   reconcile: () => ipcRenderer.invoke('data:reconcile'),
   clasificar: (ids: string[], fiscal: unknown) =>
     ipcRenderer.invoke('data:clasificar', ids, fiscal),
+  decidirRepetido: (ids: string[], decision: 'mismo' | 'distinto' | null) =>
+    ipcRenderer.invoke('data:decidir-repetido', ids, decision),
   listPerfiles: () => ipcRenderer.invoke('perfiles:list'),
   savePerfil: (perfil: unknown) => ipcRenderer.invoke('perfiles:save', perfil),
   getSummary: (range: unknown) => ipcRenderer.invoke('report:summary', range),

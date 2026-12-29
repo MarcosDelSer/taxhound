@@ -99,43 +99,58 @@ const yaml = createRequire(__filename)('js-yaml')
 const flujos = path.join(raiz, '.github/workflows')
 const flujo = (f: string) => yaml.load(readFileSync(path.join(flujos, f), 'utf8'))
 
+interface Paso { run?: string; if?: string; [k: string]: unknown }
+const INSTALADORES = ['linux-amd64.deb', 'linux-x86_64.AppImage', 'mac-arm64.dmg', 'mac-x64.dmg', 'win-x64.exe']
+
 describe('una etiqueta nunca publica', () => {
-  it('antes de crear nada pasa la autoprueba en Windows, Mac y Linux', () => {
+  it('antes de crear nada mira que esté en main y prueba los cinco instaladores', () => {
     const { jobs } = flujo('release.yml')
+    expect(Object.keys(jobs).sort()).toEqual(['borrador', 'etiqueta', 'instaladores'])
     expect(jobs.instaladores.uses).toBe('./.github/workflows/instaladores.yml')
-    expect(Object.keys(jobs).sort()).toEqual(['borrador', 'instaladores'])
-    expect([jobs.borrador.needs].flat()).toContain('instaladores')
-    expect(jobs.borrador.if).toBeUndefined() // Un «if: always()» se saltaría la autoprueba.
+    expect(jobs.etiqueta.steps.at(-1).run).toMatch(/comprobar-etiqueta\.sh/)
+    expect(jobs.etiqueta.steps[0].with['fetch-depth']).toBe(0)
+    expect(jobs.instaladores.needs).toBe('etiqueta')
+    expect(jobs.borrador.needs).toBe('instaladores')
+    // Un «if: always()» se saltaría lo anterior.
+    for (const j of Object.values<Paso>(jobs)) expect(j.if).toBeUndefined()
 
     const inst = flujo('instaladores.yml')
     expect(inst.on).toHaveProperty('workflow_call')
-    expect(inst.jobs.probar.strategy.matrix.include.map((m: { sistema: string }) => m.sistema).sort()).toEqual([
-      'linux',
-      'mac',
-      'win'
-    ])
-    for (const job of Object.values<{ [k: string]: unknown; steps: { [k: string]: unknown }[] }>(inst.jobs)) {
+    const matriz: { os: string; sistema: string; archivo: string }[] = inst.jobs.probar.strategy.matrix.include
+    expect(matriz.map((m) => m.archivo).sort()).toEqual(INSTALADORES)
+    expect(matriz.find((m) => m.archivo === 'mac-x64.dmg')!.os).toMatch(/-intel$/)
+    for (const job of Object.values<{ [k: string]: unknown; steps: Paso[] }>(inst.jobs)) {
       expect(job['continue-on-error']).toBeUndefined()
       for (const s of job.steps) expect(s['continue-on-error']).toBeUndefined()
     }
-    const pruebas = inst.jobs.probar.steps.filter((s: { run?: string }) => s.run?.includes('--autoprueba='))
-    expect(pruebas).toHaveLength(3)
+    // A cada instalador le toca exactamente un paso con autoprueba, que mira el resultado.
+    const pruebas: Paso[] = inst.jobs.probar.steps.filter((s: Paso) => s.run?.includes('--autoprueba='))
+    for (const m of matriz) {
+      const suyos = pruebas.filter((s) => s.if === `matrix.archivo == '${m.archivo}'` || s.if === `matrix.sistema == '${m.sistema}'`)
+      expect(suyos, m.archivo).toHaveLength(1)
+      expect(suyos[0].run).toContain('"ok":true')
+    }
   })
 
-  it('solo crea borradores, y solo ese paso puede escribir', () => {
+  it('solo crea borradores, y solo ese trabajo puede escribir', () => {
     const { permissions, jobs } = flujo('release.yml')
     expect(permissions).toEqual({ contents: 'read' })
     expect(jobs.instaladores.permissions).toBeUndefined()
-    const ordenes: string = jobs.borrador.steps.map((s: { run?: string }) => s.run ?? '').join('\n')
-    expect(ordenes.match(/gh release create/g)).toHaveLength(1)
-    expect(ordenes).toMatch(/--draft(\s|$)/)
+    expect(jobs.etiqueta.permissions).toBeUndefined()
+    expect(jobs.borrador.permissions).toEqual({ contents: 'write' })
+    // Ese trabajo solo usa acciones fijadas por su suma.
+    for (const s of jobs.borrador.steps) if (s.uses) expect(s.uses).toMatch(/@[0-9a-f]{40}$/)
+    expect(jobs.borrador.steps.at(-1).run).toBe('exec node scripts/borrador.mjs instaladores')
   })
 
   it('ningún flujo ni orden del proyecto publica por otro camino', () => {
     const textos = readdirSync(flujos).map((f) => readFileSync(path.join(flujos, f), 'utf8'))
+    for (const f of readdirSync(path.join(raiz, 'scripts'))) textos.push(readFileSync(path.join(raiz, 'scripts', f), 'utf8'))
     textos.push(readFileSync(path.join(raiz, 'package.json'), 'utf8'))
     for (const t of textos) {
-      expect(t).not.toMatch(/--publish[ =](?!never)|-p (always|onTag)|--draft=false|gh release edit|action-gh-release/)
+      expect(t).not.toMatch(
+        /--publish[ =](?!never)|-p (always|onTag)|draft["']?\s*[=:]\s*false|gh release|action-gh-release/
+      )
     }
     expect(yaml.load(readFileSync(path.join(raiz, 'electron-builder.yml'), 'utf8')).publish.releaseType).toBe('draft')
   })

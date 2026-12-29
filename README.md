@@ -120,6 +120,9 @@ its official source). A new year is not computed until its rules are added there
 - **Bank files**: a Norma 43 statement that is cut short, does not add up, or has an unknown currency or
   an impossible date is rejected as a whole, with the reason. So is a file that holds the same account
   twice with the same movement in both, because it would count double.
+- **Possible duplicates**: if a new statement brings a movement with the same account, date and amount as one
+  from an earlier statement but with different text, TaxHound marks it as *posible repetido* and gives no
+  figure until you say whether it is the same one. It never deletes it.
 - **CSV**: text that a spreadsheet would run as a formula is written with a leading apostrophe.
 - **2FA/SCA**: required by your bank and fully supported — syncing is semi-attended (you
   approve the push on your phone).

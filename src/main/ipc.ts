@@ -2,8 +2,10 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import path from 'path'
 import type { Browser } from 'playwright'
 import { Store } from '../core/model/store'
+import { avisosDeRepetidos } from '../core/model/repetidos'
 import type {
   ClasificacionFiscal,
+  DecisionRepetido,
   DateRange,
   ProviderConfig,
   ReportFormat,
@@ -82,7 +84,7 @@ export function registerIpc(): void {
       if (connector.kind === 'bank') {
         const extracto = await connector.fetchTransactions(ctx, config, range)
         result.transactions = await getStore().mergeTransactions(extracto.transactions)
-        result.avisos = extracto.avisos
+        result.avisos = [...extracto.avisos, ...avisosDeRepetidos(result.transactions, extracto.transactions)]
       } else {
         const invoices = await connector.fetchInvoices(ctx, config, range)
         result.invoices = await getStore().mergeInvoices(invoices)
@@ -104,8 +106,12 @@ export function registerIpc(): void {
     const santander = new SantanderConnector()
     const { transactions, avisos } = await santander.leerExtracto(picked.filePaths[0], range)
     const antes = (await getStore().getTransactions()).length
-    const despues = (await getStore().mergeTransactions(transactions)).length
-    return { leidos: transactions.length, nuevos: despues - antes, avisos }
+    const guardados = await getStore().mergeTransactions(transactions)
+    return {
+      leidos: transactions.length,
+      nuevos: guardados.length - antes,
+      avisos: [...avisos, ...avisosDeRepetidos(guardados, transactions)]
+    }
   })
 
   ipcMain.handle('data:get', async () => ({
@@ -127,6 +133,10 @@ export function registerIpc(): void {
   ipcMain.handle(
     'data:clasificar',
     (_e, ids: string[], fiscal: ClasificacionFiscal | null) => getStore().clasificar(ids, fiscal)
+  )
+
+  ipcMain.handle('data:decidir-repetido', (_e, ids: string[], decision: DecisionRepetido | null) =>
+    getStore().decidirRepetido(ids, decision)
   )
 
   ipcMain.handle('perfiles:list', () => getStore().getPerfiles())

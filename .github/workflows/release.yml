@@ -1,4 +1,4 @@
-# Una etiqueta «v…» prepara un BORRADOR con los instaladores ya probados. Nunca publica:
+# Una etiqueta «v…» que esté en main prepara un BORRADOR con los instaladores ya probados. Nunca publica:
 # publicarlo es un paso a mano en GitHub. Si la autoprueba falla en un sistema, no se crea nada.
 name: Release
 
@@ -9,20 +9,41 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  # Construye, instala y pasa la autoprueba en Windows, Mac y Linux.
+  etiqueta:
+    name: La etiqueta está en main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0 # Hace falta la historia de main.
+          persist-credentials: false
+      - env:
+          ETIQUETA: ${{ github.ref_name }}
+        run: bash scripts/comprobar-etiqueta.sh "$ETIQUETA"
+
+  # Construye, instala y pasa la autoprueba de los cinco instaladores.
   instaladores:
+    needs: etiqueta
     uses: ./.github/workflows/instaladores.yml
 
   borrador:
     needs: instaladores
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
       # Los mismos archivos que se acaban de probar, sin volver a construirlos.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: instalador-*
           merge-multiple: true
@@ -30,10 +51,6 @@ jobs:
       - name: Preparar el borrador
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           ETIQUETA: ${{ github.ref_name }}
-        run: |
-          gh release create "$ETIQUETA" --draft --prerelease --verify-tag \
-            --title "TaxHound $ETIQUETA" \
-            --notes "Instaladores sin firmar, probados en Windows, Mac y Linux. Cómo instalarlos: docs/INSTALAR.md" \
-            instaladores/*.exe instaladores/*.dmg instaladores/*.deb instaladores/*.AppImage
+        # «exec»: si se cancela, la señal llega al programa y borra lo que estuviera a medias.
+        run: exec node scripts/borrador.mjs instaladores

@@ -1,6 +1,7 @@
 import type { BankTransaction, DateRange, Invoice, TransactionCategory } from '../model/types'
 import type { QuarterSummary, TaxRegimeConfig, TaxSummary } from './types'
 import { clasificar } from './clasificacion'
+import { descartado, porDecidir, textoRepetidos } from '../model/repetidos'
 import { esFecha } from '../model/fechas'
 import { EJERCICIOS_130, calcular130, motivoSinFecha, trimestresDe, type PerfilFiscal } from './modelo130'
 import esAutonomo from './config/es-autonomo.json'
@@ -33,11 +34,12 @@ export function localToday(d = new Date()): string {
  * not tax advice and does not replace filing obligations.
  */
 export function computeTaxSummary(
-  transactions: BankTransaction[],
+  todos: BankTransaction[],
   invoices: Invoice[],
   range: DateRange,
   options: SummaryOptions = {}
 ): TaxSummary {
+  const transactions = todos.filter((t) => !descartado(t))
   const regimeId = options.regimeId ?? 'es-autonomo'
   const regime = REGIMES[regimeId]
   if (!regime) throw new Error(`Unknown tax regime: ${regimeId}`)
@@ -51,6 +53,8 @@ export function computeTaxSummary(
   const inRange = transactions.filter(
     (t) => esFecha(t.bookingDate) && t.bookingDate >= range.from && t.bookingDate <= range.to
   )
+
+  const repetidos = inRange.filter(porDecidir).length
 
   const empty = (quarter: string): QuarterSummary => ({
     quarter,
@@ -82,8 +86,8 @@ export function computeTaxSummary(
     const invoice = tx.matchedInvoiceId ? invoiceById.get(tx.matchedInvoiceId) : undefined
     if (invoice) matchedCount++
 
-    // Every outflow, classified or not: this table describes the account, not the tax base.
-    if (tx.amountCents < 0 && tx.currency === regime.currency) {
+    // Every outflow, classified or not (except possible duplicates, which could count twice): this table describes the account, not the tax base.
+    if (tx.amountCents < 0 && tx.currency === regime.currency && !porDecidir(tx)) {
       const category = tx.category ?? 'other'
       const agg = expensesByCategory.get(category) ?? { totalCents: 0, count: 0 }
       agg.totalCents += -tx.amountCents
@@ -155,7 +159,10 @@ export function computeTaxSummary(
       .sort((a, b) => b.totalCents - a.totalCents),
     unreconciledInvoiceIds,
     modelo130,
-    avisos: sinFecha > 0 ? [motivoSinFecha(sinFecha)] : [],
+    avisos: [
+      ...(sinFecha > 0 ? [motivoSinFecha(sinFecha)] : []),
+      ...(repetidos > 0 ? [textoRepetidos(repetidos)] : [])
+    ],
     transactionCount: inRange.length,
     matchedCount
   }

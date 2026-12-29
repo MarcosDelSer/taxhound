@@ -2,6 +2,7 @@ import type {
   BankTransaction,
   ClasificacionFiscal,
   DateRange,
+  DecisionRepetido,
   Invoice,
   ProviderConfig,
   ReportFormat,
@@ -23,6 +24,7 @@ declare global {
       getData(): Promise<{ invoices: Invoice[]; transactions: BankTransaction[] }>
       reconcile(): Promise<{ matched: number; transactions: BankTransaction[] }>
       clasificar(ids: string[], fiscal: ClasificacionFiscal | null): Promise<BankTransaction[]>
+      decidirRepetido(ids: string[], decision: DecisionRepetido | null): Promise<BankTransaction[]>
       listPerfiles(): Promise<PerfilFiscal[]>
       savePerfil(perfil: PerfilFiscal): Promise<PerfilFiscal[]>
       getSummary(range: DateRange): Promise<TaxSummary>
