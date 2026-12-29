@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeTaxSummary } from '../src/core/tax/engine'
+import { congelarPresentados } from '../src/core/tax/modelo130'
 import type { BankTransaction, Invoice } from '../src/core/model/types'
 
 const range = { from: '2026-01-01', to: '2026-06-30' }
@@ -16,14 +17,23 @@ const tx = (over: Partial<BankTransaction>): BankTransaction => ({
 })
 
 describe('computeTaxSummary (es-autonomo)', () => {
-  it('decomposes unmatched income at the default VAT rate (21%)', () => {
+  it('never counts an unclassified income: it is reported as pending', () => {
+    const summary = computeTaxSummary([tx({ amountCents: 121_000, category: 'income' })], [], range)
+    expect(summary.totals.incomeBaseCents).toBe(0)
+    expect(summary.totals.vatChargedCents).toBe(0)
+    expect(summary.totals.pendingCount).toBe(1)
+    expect(summary.totals.pendingCents).toBe(121_000)
+  })
+
+  it('splits VAT out of a classified income', () => {
     const summary = computeTaxSummary(
-      [tx({ amountCents: 121_000, category: 'income' })],
+      [tx({ amountCents: 121_000, fiscal: { tipo: 'ingreso', ivaPct: 21 } })],
       [],
       range
     )
     expect(summary.totals.incomeBaseCents).toBe(100_000)
     expect(summary.totals.vatChargedCents).toBe(21_000)
+    expect(summary.totals.pendingCount).toBe(0)
   })
 
   it('uses the invoice VAT breakdown when a transaction is matched', () => {
@@ -40,7 +50,7 @@ describe('computeTaxSummary (es-autonomo)', () => {
       direction: 'received'
     }
     const summary = computeTaxSummary(
-      [tx({ amountCents: -6050, category: 'utilities', matchedInvoiceId: 'i1' })],
+      [tx({ amountCents: -6050, category: 'utilities', matchedInvoiceId: 'i1', fiscal: { tipo: 'gasto' } })],
       [invoice],
       range
     )
@@ -49,9 +59,9 @@ describe('computeTaxSummary (es-autonomo)', () => {
     expect(summary.matchedCount).toBe(1)
   })
 
-  it('does not deduct VAT on deductible-category expenses without an invoice', () => {
+  it('keeps the full amount as expense when its VAT is not deductible', () => {
     const summary = computeTaxSummary(
-      [tx({ amountCents: -6050, category: 'utilities' })],
+      [tx({ amountCents: -6050, category: 'utilities', fiscal: { tipo: 'gasto', ivaPct: 0 } })],
       [],
       range
     )
@@ -59,20 +69,46 @@ describe('computeTaxSummary (es-autonomo)', () => {
     expect(summary.totals.expenseBaseCents).toBe(6050)
   })
 
-  it('groups by calendar quarter and computes Modelo 303/130 style results', () => {
+  it('groups by calendar quarter; Modelo 130 looks at the whole year, not just the range', () => {
+    const ingreso = { tipo: 'ingreso', ivaPct: 21 } as const
+    const txs = [
+      tx({ amountCents: 121_000, bookingDate: '2026-01-20', fiscal: ingreso }),
+      tx({ amountCents: 60_500, bookingDate: '2026-04-05', fiscal: ingreso })
+    ]
     const summary = computeTaxSummary(
-      [
-        tx({ amountCents: 121_000, bookingDate: '2026-01-20', category: 'income' }),
-        tx({ amountCents: 60_500, bookingDate: '2026-04-05', category: 'income' })
-      ],
+      txs,
       [],
-      range
+      { from: '2026-04-01', to: '2026-06-30' },
+      {
+        today: '2026-07-10',
+        perfiles: [
+          congelarPresentados(
+            txs,
+            [],
+            {
+              ejercicio: 2026,
+              modalidad: 'simplificada',
+              cobrosYPagos: true,
+              casoGeneral: true,
+              rendimientoAnteriorCents: 2_000_000,
+              trimestres: { 1: { completo: true, presentado: 'igual' }, 2: { completo: true } }
+            },
+            '2026-07-10'
+          ).perfil
+        ]
+      }
     )
-    expect(summary.quarters.map((q) => q.quarter)).toEqual(['2026-Q1', '2026-Q2'])
-    const q1 = summary.quarters[0]
-    expect(q1.vatReturnCents).toBe(21_000) // nothing deductible
-    expect(q1.estimatedIncomeTaxCents).toBe(20_000) // 20% of 100,000 base
-    expect(summary.totals.vatReturnCents).toBe(31_500)
+    expect(summary.quarters.map((q) => q.quarter)).toEqual(['2026-Q2'])
+    expect(summary.totals.vatReturnCents).toBe(10_500)
+    expect(summary.modelo130).toHaveLength(1)
+    // 1,500 − 5% = 1,425 → 285; Q1: 1,000 − 5% = 950 → 190
+    expect(summary.modelo130[0].casillas).toMatchObject({ c01: 150_000, c04: 28_500, c05: 19_000, c19: 9_500 })
+  })
+
+  it('gives reasons instead of a Modelo 130 figure without a tax profile', () => {
+    const summary = computeTaxSummary([], [], range, { today: '2026-12-01' })
+    expect(summary.modelo130).toHaveLength(2)
+    expect(summary.modelo130.every((r) => !r.casillas && r.motivos.length > 0)).toBe(true)
   })
 
   it('lists in-range unmatched invoices as unreconciled and excludes them from totals', () => {

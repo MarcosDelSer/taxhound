@@ -1,0 +1,92 @@
+# Construye los instaladores, los instala en una máquina limpia y los prueba.
+# Los guarda como archivos de la ejecución. No publica versiones ni usa secretos.
+name: Instaladores
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'electron-builder.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/instaladores.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, sistema: linux }
+          - { os: macos-latest, sistema: mac }
+          - { os: windows-latest, sistema: win }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:${{ matrix.sistema }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.sistema }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.deb
+            dist/*.AppImage
+          retention-days: 14
+
+  probar:
+    needs: construir
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, sistema: linux }
+          - { os: macos-latest, sistema: mac }
+          - { os: windows-latest, sistema: win }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      # Sin el código ni node_modules: solo el instalador, como lo recibe una persona.
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-${{ matrix.sistema }}
+      - name: Linux
+        if: matrix.sistema == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb ./TaxHound-*.deb
+          xvfb-run -a taxhound --autoprueba=resultado.json
+          grep '"ok":true' resultado.json
+      - name: Mac
+        if: matrix.sistema == 'mac'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/taxhound TaxHound-*-mac-arm64.dmg
+          cp -R /tmp/taxhound/TaxHound.app "$HOME/TaxHound.app"
+          codesign --verify --deep --strict "$HOME/TaxHound.app"
+          "$HOME/TaxHound.app/Contents/MacOS/TaxHound" --autoprueba=resultado.json
+          grep '"ok":true' resultado.json
+      - name: Windows
+        if: matrix.sistema == 'win'
+        shell: pwsh
+        run: |
+          $instalador = (Get-ChildItem TaxHound-*-win-x64.exe).FullName
+          Start-Process $instalador -ArgumentList '/S' -Wait
+          $programa = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter TaxHound.exe | Select-Object -First 1
+          if (-not $programa) { throw 'No se ha instalado' }
+          Start-Process $programa.FullName -ArgumentList "--autoprueba=$PWD\resultado.json" -Wait
+          Get-Content resultado.json
+          if (-not (Select-String -Path resultado.json -Pattern '"ok":true' -Quiet)) { exit 1 }

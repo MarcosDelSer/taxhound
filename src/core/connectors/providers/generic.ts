@@ -2,6 +2,7 @@ import path from 'path'
 import { createHash } from 'crypto'
 import type { DateRange, Invoice, ProviderConfig } from '../../model/types'
 import type { ConnectorContext, InvoiceConnector } from '../types'
+import { esFecha } from '../../model/fechas'
 import { newContextWithSession, saveSession } from '../types'
 
 /**
@@ -26,14 +27,19 @@ export interface GenericTemplate {
 
 export function parseSiteDate(text: string, format: GenericTemplate['dateFormat']): string {
   const t = text.trim()
-  if (format === 'yyyy-mm-dd' || /^\d{4}-\d{2}-\d{2}$/.test(t)) return t.slice(0, 10)
+  const comprobada = (fecha: string): string => {
+    if (!esFecha(fecha)) throw new Error(`Cannot parse date: "${text}"`)
+    return fecha
+  }
+  if (format === 'yyyy-mm-dd' || /^\d{4}-\d{2}-\d{2}$/.test(t)) return comprobada(t.slice(0, 10))
   const m = t.match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/)
   if (!m) throw new Error(`Cannot parse date: "${text}"`)
-  return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+  return comprobada(`${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`)
 }
 
 /** "1.234,56 €" | "€1,234.56" | "-12,50" → cents. Spanish format wins on ambiguity. */
 export function parseAmountToCents(text: string): number {
+  if (!/\d/.test(text)) throw new Error(`Cannot parse amount: "${text}"`)
   let t = text.replace(/[^\d,.\-]/g, '')
   const negative = t.startsWith('-')
   t = t.replace(/^-/, '')

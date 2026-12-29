@@ -123,7 +123,7 @@ export function Providers({ providers, busy, onChange, onConnect, onSync }: Prop
                       disabled={busy}
                       onClick={() => void onChange(providers.filter((x) => x.id !== p.id))}
                     >
-                      Remove
+                      Remove (and its session)
                     </button>
                   </div>
                 </td>
