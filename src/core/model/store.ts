@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { BankTransaction, Invoice, ProviderConfig } from './types'
+import type { BankTransaction, ClasificacionFiscal, Invoice, ProviderConfig } from './types'
+import type { PerfilFiscal } from '../tax/modelo130'
 
 /**
  * Minimal JSON file store. Everything lives under a single data directory
@@ -62,7 +63,17 @@ export class Store {
     for (const tx of incoming) {
       const prev = byId.get(tx.id)
       // Keep reconciliation results across re-syncs.
-      byId.set(tx.id, prev ? { ...tx, matchedInvoiceId: prev.matchedInvoiceId, category: prev.category ?? tx.category } : tx)
+      byId.set(
+        tx.id,
+        prev
+          ? {
+              ...tx,
+              matchedInvoiceId: prev.matchedInvoiceId,
+              category: prev.category ?? tx.category,
+              fiscal: prev.fiscal
+            }
+          : tx
+      )
     }
     const all = [...byId.values()].sort((a, b) => a.bookingDate.localeCompare(b.bookingDate))
     await this.write('transactions', all)
@@ -71,5 +82,26 @@ export class Store {
 
   async saveTransactions(all: BankTransaction[]): Promise<void> {
     await this.write('transactions', all)
+  }
+
+  /** `null` borra la clasificación y devuelve el movimiento a «por revisar». */
+  async clasificar(ids: string[], fiscal: ClasificacionFiscal | null): Promise<BankTransaction[]> {
+    const elegidos = new Set(ids)
+    const all = (await this.getTransactions()).map((t) =>
+      elegidos.has(t.id) ? { ...t, fiscal: fiscal ?? undefined } : t
+    )
+    await this.write('transactions', all)
+    return all
+  }
+
+  getPerfiles(): Promise<PerfilFiscal[]> {
+    return this.read<PerfilFiscal[]>('perfiles-fiscales', [])
+  }
+
+  async guardarPerfil(perfil: PerfilFiscal): Promise<PerfilFiscal[]> {
+    const otros = (await this.getPerfiles()).filter((p) => p.ejercicio !== perfil.ejercicio)
+    const all = [...otros, perfil].sort((a, b) => a.ejercicio - b.ejercicio)
+    await this.write('perfiles-fiscales', all)
+    return all
   }
 }

@@ -1,11 +1,13 @@
 import type {
   BankTransaction,
+  ClasificacionFiscal,
   DateRange,
   Invoice,
   ProviderConfig,
   ReportFormat,
   SyncResult
 } from '../core/model/types'
+import type { PerfilFiscal } from '../core/tax/modelo130'
 import type { TaxSummary } from '../core/tax/types'
 
 declare global {
@@ -18,6 +20,9 @@ declare global {
       importBankFile(range?: DateRange): Promise<BankTransaction[] | null>
       getData(): Promise<{ invoices: Invoice[]; transactions: BankTransaction[] }>
       reconcile(): Promise<{ matched: number; transactions: BankTransaction[] }>
+      clasificar(ids: string[], fiscal: ClasificacionFiscal | null): Promise<BankTransaction[]>
+      listPerfiles(): Promise<PerfilFiscal[]>
+      savePerfil(perfil: PerfilFiscal): Promise<PerfilFiscal[]>
       getSummary(range: DateRange): Promise<TaxSummary>
       generateReport(range: DateRange, format: ReportFormat): Promise<string | null>
       onStatus(cb: (message: string) => void): () => void

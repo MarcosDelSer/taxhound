@@ -1,0 +1,65 @@
+{
+  "consultado": "2026-12-29",
+  "fuentes": {
+    "instrucciones": {
+      "titulo": "AEAT, instrucciones del modelo 130 (página actualizada el 11-09-2026)",
+      "url": "https://sede.agenciatributaria.gob.es/Sede/impuestos-tasas/impuesto-sobre-renta-personas-fisicas/modelo-130-irpf______esionales-estimacion-directa-fraccionado_/instrucciones.html"
+    },
+    "rirpf": {
+      "titulo": "Reglamento del IRPF, Real Decreto 439/2007, arts. 30, 109 y 110",
+      "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820"
+    },
+    "lirpf": {
+      "titulo": "Ley 35/2006 del IRPF, arts. 30 y 101.11 y disp. adicional 67.ª",
+      "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764"
+    },
+    "rdl43": {
+      "titulo": "Real Decreto-ley 43/2026, art. 2 (convalidado: BOE-A-2026-27040)",
+      "url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-24701"
+    }
+  },
+  "minoracion": {
+    "fuente": "rirpf",
+    "norma": "Art. 110.3.c) RIRPF; casilla 13",
+    "tramos": [
+      { "hastaCents": 900000, "importeCents": 10000 },
+      { "hastaCents": 1000000, "importeCents": 7500 },
+      { "hastaCents": 1100000, "importeCents": 5000 },
+      { "hastaCents": 1200000, "importeCents": 2500 }
+    ]
+  },
+  "ejercicios": {
+    "2024": {
+      "tipo": { "pct": 20, "norma": "Art. 110.1.a) RIRPF", "fuente": "rirpf" },
+      "dificilJustificacion": [
+        { "desdeTrimestre": 1, "pct": 5, "maximoCents": 200000, "norma": "Art. 30.2.ª RIRPF", "fuente": "rirpf" }
+      ]
+    },
+    "2025": {
+      "tipo": { "pct": 20, "norma": "Art. 110.1.a) RIRPF", "fuente": "rirpf" },
+      "dificilJustificacion": [
+        { "desdeTrimestre": 1, "pct": 5, "maximoCents": 200000, "norma": "Art. 30.2.ª RIRPF", "fuente": "rirpf" }
+      ]
+    },
+    "2026": {
+      "tipo": { "pct": 20, "norma": "Art. 110.1.a) RIRPF", "fuente": "rirpf" },
+      "dificilJustificacion": [
+        { "desdeTrimestre": 1, "pct": 5, "maximoCents": 200000, "norma": "Art. 30.2.ª RIRPF", "fuente": "rirpf" },
+        { "desdeTrimestre": 4, "pct": 10, "maximoCents": 300000, "norma": "Disp. adicional 67.ª LIRPF, apartados 1 y 3", "fuente": "rdl43" }
+      ]
+    },
+    "2027": {
+      "tipo": {
+        "pct": 20,
+        "pctReducido": 19,
+        "limiteCifraNegociosCents": 25000000,
+        "ejercicioReferencia": 2025,
+        "norma": "Art. 101.11.a) LIRPF, con efectos desde el 1-1-2027",
+        "fuente": "rdl43"
+      },
+      "dificilJustificacion": [
+        { "desdeTrimestre": 1, "pct": 5, "maximoCents": 200000, "norma": "Art. 30.2.ª RIRPF", "fuente": "rirpf" }
+      ]
+    }
+  }
+}

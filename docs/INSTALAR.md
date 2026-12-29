@@ -1,0 +1,47 @@
+# Instalar TaxHound
+
+Aún **no hay una versión publicada**. Los instaladores se pueden construir desde el código o con el
+flujo «Instaladores» de GitHub Actions, que los guarda como archivos de la ejecución.
+
+No hace falta instalar Node ni nada más para usar el programa ya construido.
+
+| Sistema | Archivo | Pasos |
+|---|---|---|
+| Windows 10 u 11 | `TaxHound-…-win-x64.exe` | Doble clic. Se instala solo para tu usuario |
+| Mac con chip Apple | `TaxHound-…-mac-arm64.dmg` | Ábrelo y arrastra TaxHound a Aplicaciones |
+| Mac con Intel | `TaxHound-…-mac-x64.dmg` | Igual |
+| Debian o Ubuntu | `TaxHound-…-linux-amd64.deb` | `sudo apt install ./TaxHound-….deb` |
+| Otro Linux | `TaxHound-…-linux-x86_64.AppImage` | Dale permiso de ejecución y ábrelo |
+
+## Aviso de «programa sin firmar»
+
+Los instaladores no llevan certificado de pago de Apple ni de Microsoft. Por eso el sistema avisa la
+primera vez. El aviso es normal, pero solo debes seguir si el archivo viene de este repositorio.
+
+- **Windows:** «Más información» y «Ejecutar de todas formas».
+- **Mac:** intenta abrirlo, y luego ve a Ajustes del Sistema, Privacidad y seguridad, «Abrir igualmente».
+
+## Conectar cuentas
+
+Para entrar en el banco o en un proveedor hace falta Google Chrome o Microsoft Edge. Sin ellos puedes
+importar a mano el fichero Norma 43 de tu banco. El cálculo y los informes no los necesitan.
+
+## Comprobar que funciona
+
+Con `--autoprueba`, el programa abre la ventana, calcula un caso inventado, crea un PDF, un Excel y un
+CSV en una carpeta temporal y se cierra. No toca tus datos. Debe salir `"ok":true`:
+
+```bash
+taxhound --autoprueba
+```
+
+## Construirlo
+
+Hace falta Node 22. Cada instalador se construye en su propio sistema:
+
+```bash
+npm ci
+npm run dist:win     # o dist:mac, o dist:linux
+```
+
+El resultado queda en `dist/`. Ninguno de estos comandos publica nada.

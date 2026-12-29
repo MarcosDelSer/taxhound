@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs'
+import { AVISO, FILAS_130, lectura130, titulo130 } from './modelo130'
 import { euros, inRange, invoiceLabel, type ReportData } from './format'
 
 function esc(v: string | number): string {
@@ -15,6 +16,7 @@ export function buildCsv(data: ReportData): string {
   const rows: (string | number)[][] = []
 
   rows.push(['TaxHound — resumen fiscal', `${summary.range.from} a ${summary.range.to}`])
+  rows.push([AVISO])
   rows.push([])
   rows.push([
     'Trimestre',
@@ -23,8 +25,9 @@ export function buildCsv(data: ReportData): string {
     'Base gastos',
     'IVA soportado',
     'Retenciones IRPF',
-    'Resultado IVA (303)',
-    'Pago fraccionado est. (130)'
+    'IVA neto orientativo',
+    'Movimientos por revisar',
+    'Importe por revisar'
   ])
   for (const q of [...summary.quarters, summary.totals]) {
     rows.push([
@@ -35,14 +38,23 @@ export function buildCsv(data: ReportData): string {
       euros(q.vatPaidCents),
       euros(q.withholdingCents),
       euros(q.vatReturnCents),
-      euros(q.estimatedIncomeTaxCents)
+      q.pendingCount,
+      euros(q.pendingCents)
     ])
   }
   rows.push([])
-  rows.push(['Gastos por categoría'])
+  rows.push(['IRPF, pago fraccionado (modelo 130)'])
+  for (const r of summary.modelo130) {
+    rows.push([titulo130(r), lectura130(r)])
+    if (r.casillas) for (const f of FILAS_130) rows.push(['', f.texto, euros(r.casillas[f.clave])])
+    for (const m of r.motivos) rows.push(['', m])
+    for (const n of r.normas ?? []) rows.push(['', n.texto, n.url])
+  }
+  rows.push([])
+  rows.push(['Salidas por categoría'])
   for (const c of summary.expensesByCategory) rows.push([c.category, euros(c.totalCents), c.count])
   rows.push([])
-  rows.push(['Fecha', 'Fecha valor', 'Descripción', 'Importe', 'Categoría', 'Factura casada'])
+  rows.push(['Fecha', 'Fecha valor', 'Descripción', 'Importe', 'Categoría', 'Clasificación fiscal', 'Factura casada'])
   for (const t of inRange(data)) {
     rows.push([
       t.bookingDate,
@@ -50,6 +62,7 @@ export function buildCsv(data: ReportData): string {
       t.description,
       euros(t.amountCents, t.currency),
       t.category ?? '',
+      t.fiscal?.tipo ?? '',
       invoiceLabel(data, t.matchedInvoiceId)
     ])
   }

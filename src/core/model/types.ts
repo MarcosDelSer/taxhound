@@ -40,6 +40,26 @@ export interface BankTransaction {
   /** Filled by the reconciler when matched to an invoice. */
   matchedInvoiceId?: string
   category?: TransactionCategory
+  /** Lo que la persona dice que es este movimiento a efectos fiscales. Sin esto (ni factura emitida casada) no suma. */
+  fiscal?: ClasificacionFiscal
+}
+
+/**
+ * - `ingreso`: cobro de la actividad (con importe negativo, devolución a un cliente).
+ * - `gasto`: gasto deducible de la actividad (con importe positivo, devolución de un proveedor).
+ * - `inversion`: bien de inversión. En IRPF se deduce por amortización, no por el pago.
+ * - `ajeno`: no cuenta (traspaso propio, gasto personal, pago de impuestos, préstamo…).
+ */
+export type TipoFiscal = 'ingreso' | 'gasto' | 'inversion' | 'ajeno'
+
+export interface ClasificacionFiscal {
+  tipo: TipoFiscal
+  /** % de IVA incluido (en gastos: IVA que se deduce; 0 = nada deducible). Sin valor: el de la factura casada. */
+  ivaPct?: number
+  /** % de retención de IRPF que aplicó el cliente. Solo en ingresos. */
+  retencionPct?: number
+  /** % del gasto que es deducible en IRPF (p. ej. suministros de la vivienda). Por defecto, 100. */
+  deduciblePct?: number
 }
 
 export type TransactionCategory =

@@ -65,6 +65,8 @@ export function parseNorma43(content: string): Norma43Statement[] {
   const statements: Norma43Statement[] = []
   let current: Norma43Statement | null = null
   let lastTx: BankTransaction | null = null
+  /** Two identical movements on the same day are two movements, not a duplicate. */
+  const seen = new Map<string, number>()
 
   for (const line of lines) {
     const record = line.slice(0, 2)
@@ -98,12 +100,15 @@ export function parseNorma43(content: string): Norma43Statement[] {
         const amountCents = parseAmount(line.slice(28, 42), line.slice(27, 28))
         const document = line.slice(42, 52).trim()
         const reference = `${line.slice(52, 64).trim()} ${line.slice(64, 80).trim()}`.trim()
-        const id = createHash('sha1')
+        const hash = createHash('sha1')
           .update(
             `${current.account.id}|${bookingDate}|${valueDate}|${conceptCode}|${amountCents}|${document}|${reference}`
           )
           .digest('hex')
           .slice(0, 16)
+        const repeats = seen.get(hash) ?? 0
+        seen.set(hash, repeats + 1)
+        const id = repeats === 0 ? hash : `${hash}-${repeats + 1}`
         lastTx = {
           id,
           accountId: current.account.id,

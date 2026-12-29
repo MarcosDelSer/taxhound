@@ -1,18 +1,13 @@
 import type { TransactionCategory } from '../model/types'
+import type { Resultado130 } from './modelo130'
 
 /** Country/regime configuration — everything jurisdiction-specific lives in config, not code. */
 export interface TaxRegimeConfig {
   id: string
   name: string
   currency: string
-  /** Valid VAT rates, first one is the default used to decompose VAT-inclusive amounts. */
+  /** VAT rates offered to classify movements. */
   vatRates: number[]
-  /** Income-tax withholding rate applied on issued invoices (IRPF retención for Spanish autónomos). */
-  incomeWithholdingRate: number
-  /** Quarterly estimated income tax payment rate (Modelo 130: 20% of net profit). */
-  estimatedIncomeTaxRate: number
-  /** Expense categories deductible for VAT purposes. */
-  vatDeductibleCategories: TransactionCategory[]
   /** Labels used in reports. */
   labels: {
     vat: string
@@ -31,8 +26,10 @@ export interface QuarterSummary {
   withholdingCents: number // IRPF retained by clients on issued invoices
   /** vatCharged - vatPaid; positive = you owe the tax agency. */
   vatReturnCents: number
-  /** estimatedIncomeTaxRate × (incomeBase - expenseBase), floored at 0. */
-  estimatedIncomeTaxCents: number
+  /** Movimientos sin clasificar: no suman en ninguna columna. */
+  pendingCount: number
+  /** Suma de los importes de esos movimientos, sin signo. Solo los que están en euros. */
+  pendingCents: number
 }
 
 export interface TaxSummary {
@@ -44,6 +41,8 @@ export interface TaxSummary {
   expensesByCategory: { category: TransactionCategory; totalCents: number; count: number }[]
   /** Invoices we couldn't match to any bank movement — excluded from totals, listed for review. */
   unreconciledInvoiceIds: string[]
+  /** Un resultado por cada trimestre natural que toca el periodo, siempre con el año acumulado. */
+  modelo130: Resultado130[]
   transactionCount: number
   matchedCount: number
 }

@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { DateRange, ProviderConfig, ReportFormat } from '../../core/model/types'
+import type {
+  BankTransaction,
+  DateRange,
+  Invoice,
+  ProviderConfig,
+  ReportFormat
+} from '../../core/model/types'
+import type { PerfilFiscal } from '../../core/tax/modelo130'
 import type { TaxSummary } from '../../core/tax/types'
+import { Irpf } from './components/Irpf'
+import { Movimientos } from './components/Movimientos'
 import { Providers } from './components/Providers'
 import { Summary } from './components/Summary'
 
@@ -16,6 +25,11 @@ export default function App(): JSX.Element {
   const [providers, setProviders] = useState<ProviderConfig[]>([])
   const [range, setRange] = useState<DateRange>(defaultRange())
   const [summary, setSummary] = useState<TaxSummary | null>(null)
+  const [data, setData] = useState<{ invoices: Invoice[]; transactions: BankTransaction[] }>({
+    invoices: [],
+    transactions: []
+  })
+  const [perfiles, setPerfiles] = useState<PerfilFiscal[]>([])
   const [format, setFormat] = useState<ReportFormat>('pdf')
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -23,10 +37,12 @@ export default function App(): JSX.Element {
 
   const refreshSummary = useCallback(async (r: DateRange) => {
     setSummary(await window.taxhound.getSummary(r))
+    setData(await window.taxhound.getData())
   }, [])
 
   useEffect(() => {
     void window.taxhound.listProviders().then(setProviders)
+    void window.taxhound.listPerfiles().then(setPerfiles)
     void refreshSummary(range)
     return window.taxhound.onStatus(setStatus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +133,29 @@ export default function App(): JSX.Element {
         </p>
       </div>
 
+      <Movimientos
+        transactions={data.transactions}
+        invoices={data.invoices}
+        range={summary?.range ?? range}
+        busy={busy}
+        onClasificar={(ids, fiscal) =>
+          void run('Clasificar', () => window.taxhound.clasificar(ids, fiscal))
+        }
+      />
+
       <Summary summary={summary} />
+
+      <Irpf
+        resultados={summary?.modelo130 ?? []}
+        perfiles={perfiles}
+        ejercicioInicial={Number(range.to.slice(0, 4))}
+        busy={busy}
+        onGuardar={(perfil) =>
+          void run('Guardar datos fiscales', async () =>
+            setPerfiles(await window.taxhound.savePerfil(perfil))
+          )
+        }
+      />
 
       <div className="panel">
         <h2>Generate report</h2>

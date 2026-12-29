@@ -1,11 +1,12 @@
 import path from 'path'
 import { promises as fs } from 'fs'
 import type { BankTransaction, DateRange, Invoice, ReportFormat } from '../model/types'
+import type { PerfilFiscal } from '../tax/modelo130'
 import { computeTaxSummary } from '../tax/engine'
 import type { ReportData } from './format'
 import { writeCsv } from './csv'
 import { writeXlsx } from './xlsx'
-import { writePdf } from './pdf'
+import { writePdf, type RenderPdf } from './pdf'
 
 export async function generateReport(opts: {
   transactions: BankTransaction[]
@@ -13,9 +14,14 @@ export async function generateReport(opts: {
   range: DateRange
   format: ReportFormat
   outDir: string
+  perfiles?: PerfilFiscal[]
+  renderPdf?: RenderPdf
   regimeId?: string
 }): Promise<string> {
-  const summary = computeTaxSummary(opts.transactions, opts.invoices, opts.range, opts.regimeId)
+  const summary = computeTaxSummary(opts.transactions, opts.invoices, opts.range, {
+    perfiles: opts.perfiles,
+    regimeId: opts.regimeId
+  })
   const data: ReportData = {
     summary,
     transactions: opts.transactions,
@@ -35,7 +41,8 @@ export async function generateReport(opts: {
       await writeXlsx(data, outPath)
       break
     case 'pdf':
-      await writePdf(data, outPath)
+      if (!opts.renderPdf) throw new Error('PDF renderer missing')
+      await writePdf(data, outPath, opts.renderPdf)
       break
     default:
       throw new Error(`Unknown report format: ${String(opts.format)}`)

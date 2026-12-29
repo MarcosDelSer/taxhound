@@ -1,14 +1,23 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import path from 'path'
-import { chromium, type Browser } from 'playwright'
+import type { Browser } from 'playwright'
 import { Store } from '../core/model/store'
-import type { DateRange, ProviderConfig, ReportFormat, SyncResult } from '../core/model/types'
+import type {
+  ClasificacionFiscal,
+  DateRange,
+  ProviderConfig,
+  ReportFormat,
+  SyncResult
+} from '../core/model/types'
 import { getConnector } from '../core/connectors/registry'
 import type { ConnectorContext } from '../core/connectors/types'
 import { SantanderConnector } from '../core/connectors/santander'
 import { matchInvoices } from '../core/reconcile/matcher'
 import { computeTaxSummary } from '../core/tax/engine'
 import { generateReport } from '../core/report/generate'
+import type { PerfilFiscal } from '../core/tax/modelo130'
+import { abrirNavegador } from './navegador'
+import { renderPdf } from './pdf'
 
 let _store: Store | null = null
 // Lazy so app.getPath('userData') is only called once the app is ready.
@@ -19,7 +28,7 @@ let browser: Browser | null = null
 async function connectorContext(): Promise<ConnectorContext> {
   // Headful on purpose: the user must be able to type credentials and
   // approve SCA challenges. Credentials are never seen or stored by the app.
-  browser ??= await chromium.launch({ headless: false })
+  if (!browser?.isConnected()) browser = await abrirNavegador()
   return {
     browser,
     sessionDir: path.join(app.getPath('userData'), 'sessions'),
@@ -98,12 +107,23 @@ export function registerIpc(): void {
     return { matched: matchedInvoiceIds.size, transactions: matched }
   })
 
+  ipcMain.handle(
+    'data:clasificar',
+    (_e, ids: string[], fiscal: ClasificacionFiscal | null) => getStore().clasificar(ids, fiscal)
+  )
+
+  ipcMain.handle('perfiles:list', () => getStore().getPerfiles())
+
+  ipcMain.handle('perfiles:save', (_e, perfil: PerfilFiscal) => getStore().guardarPerfil(perfil))
+
   ipcMain.handle('report:summary', async (_e, range: DateRange) => {
     const [transactions, invoices] = await Promise.all([
       getStore().getTransactions(),
       getStore().getInvoices()
     ])
-    return computeTaxSummary(transactions, invoices, range)
+    return computeTaxSummary(transactions, invoices, range, {
+      perfiles: await getStore().getPerfiles()
+    })
   })
 
   ipcMain.handle('report:generate', async (_e, range: DateRange, format: ReportFormat) => {
@@ -121,6 +141,8 @@ export function registerIpc(): void {
       invoices,
       range,
       format,
+      perfiles: await getStore().getPerfiles(),
+      renderPdf,
       outDir: target.filePaths[0]
     })
     shell.showItemInFolder(outPath)
