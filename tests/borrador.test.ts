@@ -126,6 +126,8 @@ describe.skipIf(fueraDeLinux)('preparar el borrador de una versión', () => {
     expect(v.assets).toHaveLength(5)
     for (const f of NOMBRES) expect(v.body).toContain(`TaxHound-0.1.0-${f}`)
     expect(v.body).toMatch(/no incluye el uso a mano/)
+    expect(v.body).toMatch(/No es asesoramiento fiscal/)
+    expect(v.body).toMatch(/días completos/)
   })
 
   it('también con una etiqueta anotada', async () => {

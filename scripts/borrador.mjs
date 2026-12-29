@@ -31,7 +31,16 @@ const ARCHIVOS = {
 }
 
 const NOTA = [
-  'Versión de prueba. Instaladores sin firmar.',
+  '**Versión de prueba, sin firmar.** Windows y Mac avisarán al abrirla. Descárgala solo de este repositorio.',
+  '',
+  '- No es asesoramiento fiscal, no sustituye a un gestor y no presenta nada. Revisa cada cifra antes de usarla.',
+  '- Ningún asesor ha revisado las reglas. No se ha probado con un extracto real ni conectando con un banco real.',
+  '- Descarga extractos de **días completos**, hasta ayer como tarde. Con dos descargas cortadas a mitad del mismo ' +
+    'día puede faltar un movimiento **sin aviso**.',
+  '- Si pregunta por «posibles repetidos», no hay cifra hasta que contestes. Marcarlos en bloque como los mismos los ' +
+    'deja sin contar: míralos antes.',
+  '- Si tu banco pone saldo inicial 0, o si usaste una versión anterior, preguntará por muchos.',
+  '- Guarda una copia de tus datos.',
   '',
   'Cada uno ha pasado una prueba automática en una máquina de GitHub: abrir la ventana, un cálculo inventado y ' +
     'los informes. **Esta prueba no incluye el uso a mano, ni conectar con un banco o un proveedor.**',
