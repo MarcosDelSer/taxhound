@@ -154,7 +154,7 @@ export default function App(): JSX.Element {
                 const r = await window.taxhound.importBankFile(range)
                 if (!r) return 'Importación cancelada'
                 setAvisos(r.avisos)
-                return `Extracto leído: ${r.leidos} movimientos, ${r.nuevos} nuevos.`
+                return `Extracto leído: ${r.leidos} movimientos, ${r.nuevos} nuevos y ${r.leidos - r.nuevos} que ya estaban.`
               })
             }
           >
@@ -196,8 +196,8 @@ export default function App(): JSX.Element {
             onClasificar={(ids, fiscal) =>
               void run('Clasificar', () => window.taxhound.clasificar(ids, fiscal))
             }
-            onDecidir={(id, decision) =>
-              void run('Decidir repetido', () => window.taxhound.decidirRepetido([id], decision))
+            onDecidir={(ids, decision) =>
+              void run('Decidir repetido', () => window.taxhound.decidirRepetido(ids, decision))
             }
           />
 

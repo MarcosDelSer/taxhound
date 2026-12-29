@@ -30,6 +30,7 @@ const esMovimiento = (x: unknown): boolean =>
   id(x.currency) &&
   texto(x.description) &&
   opcional(x.fiscal, esFiscal) &&
+  opcional(x.dia, texto) &&
   opcional(x.repetido, esRepetido)
 
 const esFactura = (x: unknown): boolean =>
