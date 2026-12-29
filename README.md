@@ -70,8 +70,8 @@ Contributions adding an aggregator-based `BankConnector` (Enable Banking, Tinkâ€
 
 ## Install
 
-There is **no published release yet**. You can build the installer for Windows, macOS or Linux from the
-source, or get it from a run of the *Instaladores* workflow. Steps, and what the "unsigned app" warning
+Releases, once there are any, are on this repository's *Releases* page: unsigned test versions. You can also build
+the installer for Windows, macOS or Linux from the source. Steps, and what the "unsigned app" warning
 means: [docs/INSTALAR.md](docs/INSTALAR.md) (in Spanish).
 
 Connecting accounts uses the Google Chrome or Microsoft Edge already on your computer.

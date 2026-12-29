@@ -1,7 +1,7 @@
 # Instalar TaxHound
 
-Aún **no hay una versión publicada**. Los instaladores se pueden construir desde el código o con el
-flujo «Instaladores» de GitHub Actions, que los guarda como archivos de la ejecución.
+Las versiones, cuando las haya, están en la página «Releases» de este repositorio. Son de prueba y sin firmar.
+También puedes construir el instalador desde el código.
 
 En Ubuntu 23.10 o posterior usa el `.deb`: el sistema puede impedir que el AppImage arranque.
 
@@ -27,6 +27,11 @@ primera vez. El aviso es normal, pero solo debes seguir si el archivo viene de e
 
 Para entrar en el banco o en un proveedor hace falta Google Chrome o Microsoft Edge. Sin ellos puedes
 importar a mano el fichero Norma 43 de tu banco. El cálculo y los informes no los necesitan.
+
+## Descargar los extractos del banco
+
+Pide siempre **días completos**, hasta ayer como tarde. Con dos descargas cortadas a mitad del mismo día puede
+faltar un movimiento sin aviso.
 
 ## Comprobar que funciona
 
