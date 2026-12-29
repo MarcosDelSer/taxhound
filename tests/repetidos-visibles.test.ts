@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 import { SantanderConnector } from '../src/core/connectors/santander'
-import { avisosDeRepetidos, porDecidir } from '../src/core/model/repetidos'
+import { parseNorma43 } from '../src/core/connectors/santander/norma43'
+import { avisosDeRepetidos, porDecidir, unirExtractos } from '../src/core/model/repetidos'
 import { Store } from '../src/core/model/store'
 import type { BankTransaction } from '../src/core/model/types'
 import { computeTaxSummary } from '../src/core/tax/engine'
@@ -191,12 +192,12 @@ it('lo que queda por decidir fuera del periodo elegido también se dice', async 
   expect(s.avisos.join()).toMatch(/Fuera del periodo elegido quedan 1 por decidir.*2025-01-20/)
 })
 
-it('400 historias al azar: si no pregunta, están todos los movimientos una sola vez', async () => {
+it('400 historias al azar: si no pregunta, están todos los movimientos una sola vez', () => {
   let semilla = 7
   const azar = (max: number): number => (semilla = (semilla * 48_271) % 2_147_483_647) % max
   let preguntas = 0
   for (let caso = 0; caso < 400; caso++) {
-    const s = new Store(path.join(dir, `azar-${caso}`))
+    let txs: BankTransaction[] = []
     const dias = Array.from({ length: 3 + azar(6) }, () => azar(3)).sort()
     const cuenta = dias.map((d): [string, number] => [`25012${d}`, 100 * (1 + azar(2))])
     const vistos = new Set<number>()
@@ -207,11 +208,9 @@ it('400 historias al azar: si no pregunta, están todos los movimientos una sola
       const movs = cuenta.slice(desde, hasta).map(([f, c]): Mov => [f, c, texto])
       const saldo = 5_000 + cuenta.slice(0, desde).reduce((a, [, c]) => a + c, 0)
       for (let i = desde; i < hasta; i++) vistos.add(i)
-      const f = path.join(dir, 'azar.n43')
-      writeFileSync(f, fichero({ movs, saldo }), 'latin1')
-      await s.mergeTransactions((await new SantanderConnector().leerExtracto(f)).transactions)
+      // En memoria: cientos de escrituras en disco no caben en el tiempo de una prueba en Windows.
+      txs = unirExtractos(txs, parseNorma43(fichero({ movs, saldo })).flatMap((e) => e.transactions))
     }
-    const txs = await s.getTransactions()
     expect(txs.length).toBeGreaterThanOrEqual(vistos.size)
     if (txs.some(porDecidir)) preguntas++
     else expect(txs, `caso ${caso}`).toHaveLength(vistos.size)
