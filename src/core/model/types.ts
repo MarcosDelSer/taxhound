@@ -42,6 +42,13 @@ export interface BankTransaction {
   category?: TransactionCategory
   /** Lo que la persona dice que es este movimiento a efectos fiscales. Sin esto (ni factura emitida casada) no suma. */
   fiscal?: ClasificacionFiscal
+  /**
+   * Lo que el extracto enseñaba de ese día (saldo al empezar e importes). Sirve para saber si otro extracto
+   * trae este mismo movimiento o uno igual.
+   */
+  dia?: string
+  /** Solo al leer un fichero: en cuál de sus extractos viene. No se guarda. */
+  extracto?: number
   /** Coincide con otro ya guardado de otro extracto. Mientras la persona no decida, no hay cifra. */
   repetido?: PosibleRepetido
 }

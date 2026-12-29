@@ -55,6 +55,11 @@ export function computeTaxSummary(
   )
 
   const repetidos = inRange.filter(porDecidir).length
+  // No tocan las cifras de este periodo, pero no se pueden olvidar.
+  const fueraPorDecidir = transactions
+    .filter((t) => porDecidir(t) && esFecha(t.bookingDate) && !(t.bookingDate >= range.from && t.bookingDate <= range.to))
+    .map((t) => t.bookingDate)
+    .sort()
 
   const empty = (quarter: string): QuarterSummary => ({
     quarter,
@@ -161,7 +166,13 @@ export function computeTaxSummary(
     modelo130,
     avisos: [
       ...(sinFecha > 0 ? [motivoSinFecha(sinFecha)] : []),
-      ...(repetidos > 0 ? [textoRepetidos(repetidos)] : [])
+      ...(repetidos > 0 ? [textoRepetidos(repetidos)] : []),
+      ...(fueraPorDecidir.length > 0
+        ? [
+            `Fuera del periodo elegido quedan ${fueraPorDecidir.length} por decidir como posible repetido, ` +
+              `del ${fueraPorDecidir[0]} al ${fueraPorDecidir.at(-1)}. Cambia las fechas para verlos.`
+          ]
+        : [])
     ],
     transactionCount: inRange.length,
     matchedCount

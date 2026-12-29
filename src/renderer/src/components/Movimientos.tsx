@@ -27,7 +27,7 @@ interface Props {
   range: DateRange
   busy: boolean
   onClasificar: (ids: string[], fiscal: ClasificacionFiscal | null) => void
-  onDecidir: (id: string, decision: DecisionRepetido) => void
+  onDecidir: (ids: string[], decision: DecisionRepetido) => void
 }
 
 export function Movimientos({
@@ -61,6 +61,12 @@ export function Movimientos({
   const pendientes = enPeriodo.filter((x) => !x.c.ok || x.sinFecha)
   const visibles = soloPendientes ? pendientes : enPeriodo
   const ids = visibles.filter((x) => elegidos.has(x.t.id)).map((x) => x.t.id)
+
+  const repetidosElegidos = visibles.filter((x) => porDecidir(x.t) && elegidos.has(x.t.id)).map((x) => x.t.id)
+  const decidirElegidos = (decision: DecisionRepetido): void => {
+    onDecidir(repetidosElegidos, decision)
+    setElegidos(new Set())
+  }
 
   const alternar = (id: string): void => {
     const s = new Set(elegidos)
@@ -170,6 +176,17 @@ export function Movimientos({
           Quitar clasificación
         </button>
       </div>
+      {repetidosElegidos.length > 0 && (
+        <div className="row">
+          <span>Posibles repetidos elegidos: {repetidosElegidos.length}</span>
+          <button disabled={busy} onClick={() => decidirElegidos('mismo')}>
+            Son los mismos
+          </button>
+          <button disabled={busy} onClick={() => decidirElegidos('distinto')}>
+            Son distintos
+          </button>
+        </div>
+      )}
       {error && <p className="error">⚠ {error}</p>}
 
       <div className="lista">
@@ -208,12 +225,12 @@ export function Movimientos({
                         </span>
                       )}
                       {t.repetido.decision !== 'mismo' && (
-                        <button disabled={busy} onClick={() => onDecidir(t.id, 'mismo')}>
+                        <button disabled={busy} onClick={() => onDecidir([t.id], 'mismo')}>
                           Es el mismo
                         </button>
                       )}
                       {t.repetido.decision !== 'distinto' && (
-                        <button disabled={busy} onClick={() => onDecidir(t.id, 'distinto')}>
+                        <button disabled={busy} onClick={() => onDecidir([t.id], 'distinto')}>
                           Son dos distintos
                         </button>
                       )}

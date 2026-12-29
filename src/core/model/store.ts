@@ -8,15 +8,16 @@ import type {
   ProviderConfig
 } from './types'
 import type { PerfilFiscal } from '../tax/modelo130'
-import { marcarRepetidos } from './repetidos'
+import { unirExtractos } from './repetidos'
 import { FICHEROS, VALIDAR, type Fichero } from './validar'
 
 /**
  * Versión de los datos en disco. Al subirla, la primera apertura copia todo en `copias/` antes de tocar nada.
  * 2: «lo mismo que sale aquí» guarda las casillas presentadas, en vez de volver a calcularlas.
  * 3: posibles repetidos. Un programa anterior no los conoce y los sumaría dos veces.
+ * 4: cada movimiento guarda lo que su extracto enseñaba de ese día. Un programa anterior uniría dos en uno.
  */
-export const VERSION_DATOS = 3
+export const VERSION_DATOS = 4
 
 export class DatosDanados extends Error {
   constructor(fichero: string, anterior: string | undefined) {
@@ -211,26 +212,9 @@ export class Store {
   }
 
   mergeTransactions(incoming: BankTransaction[]): Promise<BankTransaction[]> {
-    return this.actualizarTransacciones((existing) => {
-      const byId = new Map(existing.map((t) => [t.id, t]))
-      for (const tx of marcarRepetidos(existing, incoming)) {
-        const prev = byId.get(tx.id)
-        // Keep reconciliation results across re-syncs.
-        byId.set(
-          tx.id,
-          prev
-            ? {
-                ...tx,
-                matchedInvoiceId: prev.matchedInvoiceId,
-                category: prev.category ?? tx.category,
-                fiscal: prev.fiscal,
-                repetido: prev.repetido
-              }
-            : tx
-        )
-      }
-      return [...byId.values()].sort((a, b) => a.bookingDate.localeCompare(b.bookingDate))
-    })
+    return this.actualizarTransacciones((existing) =>
+      unirExtractos(existing, incoming).sort((a, b) => a.bookingDate.localeCompare(b.bookingDate))
+    )
   }
 
   async saveTransactions(all: BankTransaction[]): Promise<void> {

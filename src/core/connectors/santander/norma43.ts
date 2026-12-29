@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import { esFecha } from '../../model/fechas'
+import { pruebaDelDia } from '../../model/repetidos'
 import type { BankAccount, BankTransaction, TransactionCategory } from '../../model/types'
 
 /**
@@ -120,6 +121,26 @@ function comprobarCierre(s: Norma43Statement, line: string, linea: number): void
   s.closingBalanceCents = cierre
 }
 
+/**
+ * Guarda en cada movimiento lo que este extracto enseña de su día. El saldo distingue dos cobros iguales
+ * de uno visto dos veces. Un saldo inicial de 0 puede ser «no lo sé»: entonces solo vale el mismo extracto.
+ */
+function anotarDias(s: Norma43Statement): void {
+  const porDia = new Map<string, number[]>()
+  for (const t of s.transactions) porDia.set(t.bookingDate, [...(porDia.get(t.bookingDate) ?? []), t.amountCents])
+  const entero = createHash('sha1')
+    .update(JSON.stringify([s.desde, s.hasta, s.transactions.map((t) => t.id)]))
+    .digest('hex')
+    .slice(0, 16)
+  let saldo = s.openingBalanceCents
+  const pruebas = new Map<string, string>()
+  for (const [fecha, importes] of [...porDia].sort(([a], [b]) => a.localeCompare(b))) {
+    pruebas.set(fecha, pruebaDelDia(s.openingBalanceCents === 0 ? `sin-saldo-${entero}` : String(saldo), importes))
+    saldo += importes.reduce((a, b) => a + b, 0)
+  }
+  for (const t of s.transactions) t.dia = pruebas.get(t.bookingDate)
+}
+
 const sinCierre = (): Error =>
   new Error(
     `Norma 43: falta el final del extracto (registros 33 y 88). Está cortado: vuelve a descargarlo. ${NADA_IMPORTADO}`
@@ -220,16 +241,17 @@ export function parseNorma43(content: string): Norma43Statement[] {
         const amountCents = leerImporte(line.slice(28, 42), line.slice(27, 28), 'el importe', linea)
         const document = line.slice(42, 52).trim()
         const reference = `${line.slice(52, 64).trim()} ${line.slice(64, 80).trim()}`.trim()
+        // La divisa forma parte del movimiento. Los euros van sin ella: así conservan el id de siempre.
+        const enDivisa = current.currency === 'EUR' ? '' : `|${current.currency}`
         const hash = createHash('sha1')
           .update(
-            `${current.account.id}|${bookingDate}|${valueDate}|${conceptCode}|${amountCents}|${document}|${reference}`
+            `${current.account.id}|${bookingDate}|${valueDate}|${conceptCode}|${amountCents}|${document}|${reference}${enDivisa}`
           )
           .digest('hex')
           .slice(0, 16)
         // Dos iguales dentro de un extracto son dos: su cierre lo confirma. En dos extractos de la misma
         // cuenta no hay forma de saber si es uno repetido o dos, y sumar de más no se notaría.
-        const clave = `${current.currency}|${hash}`
-        const primero = extractoDe.get(clave) ?? current
+        const primero = extractoDe.get(hash) ?? current
         if (primero !== current) {
           throw new Error(
             `Norma 43, línea ${linea}: la cuenta ${current.account.id} viene más de una vez en el fichero y el ` +
@@ -238,7 +260,7 @@ export function parseNorma43(content: string): Norma43Statement[] {
               NADA_IMPORTADO
           )
         }
-        extractoDe.set(clave, current)
+        extractoDe.set(hash, current)
         const repeats = seen.get(hash) ?? 0
         seen.set(hash, repeats + 1)
         const id = repeats === 0 ? hash : `${hash}-${repeats + 1}`
@@ -249,6 +271,7 @@ export function parseNorma43(content: string): Norma43Statement[] {
           valueDate,
           amountCents,
           currency: current.currency,
+          extracto: statements.length,
           description: reference || document,
           conceptCode,
           category: amountCents > 0 ? 'income' : (CONCEPT_CATEGORIES[conceptCode] ?? 'other')
@@ -271,6 +294,7 @@ export function parseNorma43(content: string): Norma43Statement[] {
           throw new Error(`Norma 43, línea ${linea}: hay un cierre sin cuenta. ${NADA_IMPORTADO}`)
         }
         comprobarCierre(current, line, linea)
+        anotarDias(current)
         current = null
         lastTx = null
         break
