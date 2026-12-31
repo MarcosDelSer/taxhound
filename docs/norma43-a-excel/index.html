@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Norma 43 a Excel, en tu ordenador | TaxHound</title>
+<meta name="description" content="Convierte el fichero Norma 43 de tu banco en una hoja de Excel con TaxHound, un programa abierto y gratuito que trabaja solo en tu ordenador.">
+<style>
+  body { font: 17px/1.6 system-ui, sans-serif; color: #1c1c1c; background: #fff; max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 2rem; line-height: 1.2; }
+  h2 { margin-top: 2.5rem; }
+  a { color: #0b57a4; }
+  .boton { display: inline-block; background: #0b57a4; color: #fff; padding: .7rem 1.2rem; border-radius: .4rem; text-decoration: none; font-weight: 600; }
+  .aviso { border-left: 4px solid #b45309; background: #fff7ed; padding: .8rem 1rem; }
+  .tabla { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  th, td { border: 1px solid #ccc; padding: .35rem .6rem; text-align: left; }
+  td.n { text-align: right; white-space: nowrap; }
+  pre { background: #f4f4f4; padding: .8rem; overflow-x: auto; font-size: .78rem; }
+</style>
+</head>
+<body>
+
+<h1>De Norma 43 a Excel</h1>
+
+<p>TaxHound lee el fichero Norma 43 que te da tu banco y lo convierte en una hoja de Excel con tus
+movimientos. Es un programa abierto y gratuito. Trabaja en tu ordenador: el fichero no se envía a ningún sitio.</p>
+
+<p class="aviso"><strong>TaxHound no sustituye a un gestor ni a un asesor fiscal.</strong> No es asesoramiento
+fiscal y no presenta nada en Hacienda. Te da un resumen de trabajo para que lo revises tú o tu gestor.</p>
+
+<p><a class="boton" id="boton-principal" href="https://github.com/MarcosDelSer/taxhound">Ver el código en GitHub</a></p>
+<p>Todavía no hay ninguna versión publicada para instalar. Por ahora el programa se usa desde el código:
+los pasos están en el repositorio.</p>
+
+<h2>Qué es un fichero Norma 43</h2>
+
+<p>Es un fichero de texto con los movimientos de una cuenta bancaria. También se llama «Cuaderno 43», «AEB 43»
+o «CSB 43». Es un formato común de los bancos españoles, no una norma legal. Todos los bancos que lo
+ofrecen lo escriben igual, y por eso un programa puede leerlo sin equivocarse de columna.</p>
+
+<p>Cada línea empieza con dos cifras que dicen qué contiene:</p>
+<ul>
+  <li><strong>11</strong>: la cuenta, el periodo y el saldo inicial.</li>
+  <li><strong>22</strong>: un movimiento, con su fecha, su importe y si suma o resta.</li>
+  <li><strong>23</strong>: más texto del movimiento anterior.</li>
+  <li><strong>33</strong>: cuántos movimientos hay, cuánto suman y el saldo final.</li>
+  <li><strong>88</strong>: fin del fichero.</li>
+</ul>
+
+<h2>Cómo bajarlo de tu banco</h2>
+
+<ol>
+  <li>Entra en la banca por internet desde un ordenador. En la aplicación del móvil no suele estar.</li>
+  <li>Abre los movimientos de la cuenta y busca «Descargar» o «Exportar».</li>
+  <li>Elige el formato «Norma 43», «Cuaderno 43», «AEB 43» o «CSB 43». El nombre cambia de un banco a otro.</li>
+  <li>Pide <strong>días completos, hasta ayer como tarde</strong>. Con dos descargas cortadas a mitad del
+      mismo día puede faltar un movimiento sin aviso.</li>
+  <li>Guarda el fichero. Suele acabar en <code>.n43</code>, <code>.q43</code>, <code>.csb</code> o <code>.txt</code>.</li>
+</ol>
+
+<p>No todos los bancos lo ofrecen en todas las cuentas. Si no lo encuentras, pregunta a tu banco por la
+«descarga de movimientos en Norma 43».</p>
+
+<h2>Qué hace TaxHound con él</h2>
+
+<ol>
+  <li><strong>Lo comprueba.</strong> Cuenta los movimientos y los suma, y compara el resultado con el saldo
+      final que da el banco. Si el fichero está cortado o no cuadra, lo rechaza entero y dice por qué.</li>
+  <li><strong>Avisa de los posibles repetidos.</strong> Si importas dos extractos con días en común, marca los
+      movimientos dudosos. No borra nada.</li>
+  <li><strong>Te deja clasificar.</strong> Tú dices qué es cada movimiento: ingreso, gasto deducible, inversión
+      o «no cuenta». Mientras no lo digas, el movimiento no suma en nada.</li>
+  <li><strong>Crea el Excel.</strong> También puede crear un PDF o un CSV.</li>
+</ol>
+
+<p>El Excel tiene cinco hojas: «Resumen» (por trimestre), «IRPF modelo 130», «Movimientos», «Salidas por
+categoría» y «Facturas».</p>
+
+<h2>Ejemplo para probar</h2>
+
+<p>Este fichero es <strong>inventado</strong>: la cuenta, los nombres y los importes no son de nadie.
+Tiene seis movimientos del cuarto trimestre de 2026.</p>
+
+<p><a id="descarga-ejemplo" href="ejemplo-norma43.txt" download>Descargar el fichero de ejemplo (ejemplo-norma43.txt)</a></p>
+
+<p>Así empieza por dentro:</p>
+<pre>119999000100000000012610012612312000000002000009781AUTONOMA DE EJEMPLO
+22    0001261005261005040002000000001210000000000000            TRANSFERENCIA
+2301FACTURA 2026-014 CLIENTE FICTICIO SL</pre>
+
+<p>Y esto es lo que TaxHound pone en la hoja «Movimientos» del Excel:</p>
+
+<div class="tabla">
+<table id="ejemplo-movimientos">
+  <thead>
+    <tr><th>Fecha</th><th>Descripción</th><th>Importe</th><th>Categoría</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>2026-10-05</td><td>TRANSFERENCIA FACTURA 2026-014 CLIENTE FICTICIO SL</td><td class="n">1.210,00 €</td><td>income</td></tr>
+    <tr><td>2026-10-15</td><td>RECIBO LUZ ELECTRICA INVENTADA SA</td><td class="n">-60,50 €</td><td>utilities</td></tr>
+    <tr><td>2026-10-30</td><td>SEGUROS SOCIALES CUOTA DE EJEMPLO</td><td class="n">-294,00 €</td><td>social-security</td></tr>
+    <tr><td>2026-11-12</td><td>COMPRA TARJETA PAPELERIA INVENTADA SL</td><td class="n">-36,30 €</td><td>card</td></tr>
+    <tr><td>2026-11-20</td><td>TRANSFERENCIA FACTURA 2026-015 ESTUDIO IMAGINARIO SL</td><td class="n">605,00 €</td><td>income</td></tr>
+    <tr><td>2026-12-01</td><td>COMISION MANTENIMIENTO DE CUENTA</td><td class="n">-3,00 €</td><td>bank-fees</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>El saldo pasa de <span id="saldo-inicial">2.000,00 €</span> a <span id="saldo-final">3.421,20 €</span>.
+La categoría sale del código que pone el banco en cada movimiento y hoy se escribe en inglés. La hoja lleva
+además la fecha valor, la clasificación fiscal que tú elijas y la factura que corresponda al movimiento, si la hay.</p>
+
+<h2>Qué no hace</h2>
+
+<ul>
+  <li><strong>No sustituye a un gestor ni a un asesor fiscal.</strong> No es asesoramiento fiscal.</li>
+  <li><strong>No presenta nada.</strong> Las declaraciones las presentas tú o tu gestor en la Agencia Tributaria.</li>
+  <li><strong>No rellena el modelo 303.</strong> La cifra de IVA del resumen es una resta orientativa, no la
+      <a href="https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G414.shtml">autoliquidación de IVA (modelo 303, Agencia Tributaria)</a>.</li>
+  <li><strong>El cálculo del IRPF trimestral está en revisión. No te fíes todavía de esa cifra.</strong> La hoja
+      «IRPF modelo 130» sigue las casillas del
+      <a href="https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G601.shtml">modelo 130 (Agencia Tributaria)</a>,
+      el pago fraccionado que regula el artículo 110 del
+      <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820">Reglamento del IRPF (BOE)</a>.
+      Compárala siempre con un cálculo hecho aparte.</li>
+  <li><strong>No está probado con datos reales.</strong> Hasta ahora solo se ha probado con extractos inventados
+      como el de esta página.</li>
+  <li><strong>No decide por ti.</strong> No sabe si un gasto es deducible: lo dices tú.</li>
+  <li><strong>No lee otros formatos del banco.</strong> Ni el Excel ni el PDF que da el banco: solo Norma 43.</li>
+  <li><strong>No arregla un fichero dañado.</strong> Si está cortado o no cuadra, no importa nada.</li>
+  <li><strong>No guarda tus claves</strong> ni envía tus movimientos a nadie.</li>
+</ul>
+
+<h2>Empezar</h2>
+
+<p>Mientras no haya una versión publicada, el programa se obtiene desde el código. Hace falta Node 22.</p>
+
+<p><a class="boton" href="https://github.com/MarcosDelSer/taxhound">Ver el código en GitHub</a></p>
+
+<p>Licencia MIT. No subas nunca tus extractos reales a un repositorio público ni los adjuntes en un aviso de error.</p>
+
+</body>
+</html>

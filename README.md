@@ -55,6 +55,9 @@ stores them.
 Every rule, its year, its official source (BOE, AEAT) and worked examples: [docs/IRPF.md](docs/IRPF.md)
 (in Spanish).
 
+From a Norma 43 file to Excel, with a made-up statement to try:
+[docs/norma43-a-excel/index.html](docs/norma43-a-excel/index.html) (in Spanish).
+
 ## Why scraping and not the bank's API?
 
 We researched it so you don't have to:
