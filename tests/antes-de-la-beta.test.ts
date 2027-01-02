@@ -155,3 +155,10 @@ describe('una etiqueta nunca publica', () => {
     expect(yaml.load(readFileSync(path.join(raiz, 'electron-builder.yml'), 'utf8')).publish.releaseType).toBe('draft')
   })
 })
+
+describe('el instalador no carga con idiomas que no se usan', () => {
+  it('solo lleva español e inglés de los que trae Electron', () => {
+    const { electronLanguages } = yaml.load(readFileSync(path.join(raiz, 'electron-builder.yml'), 'utf8'))
+    expect(electronLanguages).toEqual(['es', 'en', 'en-US'])
+  })
+})
