@@ -10,6 +10,11 @@ asarUnpack:
   - node_modules/playwright/**
   - node_modules/playwright-core/**
 artifactName: TaxHound-${version}-${os}-${arch}.${ext}
+# Solo los idiomas que usa el programa: el resto de los que trae Electron no entra en el instalador.
+electronLanguages:
+  - es
+  - en
+  - en-US
 mac:
   category: public.app-category.finance
   target:
